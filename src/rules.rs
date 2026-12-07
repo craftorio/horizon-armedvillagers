@@ -1,4 +1,4 @@
-//! Pure, host-free rules for Guard Villagers.
+//! Pure, host-free rules for Armed Villagers.
 //!
 //! Everything here is plain data so it can be tested without a game host. The
 //! host-facing code in `server.rs` gathers the world into snapshots, calls these
@@ -36,10 +36,10 @@ pub const CHESTPLATE: &str = "minecraft:iron_chestplate";
 pub const LEGGINGS: &str = "minecraft:iron_leggings";
 pub const BOOTS: &str = "minecraft:iron_boots";
 #[allow(dead_code)]
-pub const SHIELD_TAG: &str = "guard_villagers:shield";
+pub const SHIELD_TAG: &str = "armed_villagers:shield";
 #[allow(dead_code)]
-pub const ARCHER_TAG: &str = "guard_villagers:archer";
-pub const GUARD_TAG: &str = "guard_villagers:guard";
+pub const ARCHER_TAG: &str = "armed_villagers:archer";
+pub const GUARD_TAG: &str = "armed_villagers:guard";
 
 /// The tag prefix each axis of a remembered village point is stored under.
 pub const KEY_PREFIXES: [&str; 3] = ["gv:p:", "gv:q:", "gv:r:"];

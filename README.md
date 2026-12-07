@@ -1,9 +1,13 @@
-# Guard Villagers — WebAssembly `.hmod`
+# Armed Villagers — WebAssembly `.hmod`
+
+Craftorio's village guards (private for now). Based on Guard Villagers 0.8.0 by CGRLabs (MIT) and ideas from
+seymourimadeit's Guard Villagers (MIT code).
+
 
 Guard Villagers 0.8.0 for Horizon's sandboxed mod API, by CGRLabs (MIT). This is the Craftorio fork, branch
 `horizon`: the mod sits at the repository root and builds against craftorio/horizon (`HORIZON_COMMIT`).
 
-- **id:** `guard_villagers`
+- **id:** `armed_villagers`
 - **kind:** WebAssembly (`mod`, side `both`)
 - **Target:** `wasm32-wasip1`
 

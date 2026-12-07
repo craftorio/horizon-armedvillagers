@@ -1,4 +1,4 @@
-//! Guard Villagers — every village gains extra guards, added on top of the
+//! Armed Villagers — every village gains extra guards, added on top of the
 //! farmers, smiths and traders it already had.
 //!
 //! Ported from the retired native `.hnmod` to a sandboxed wasm `.hmod`. The

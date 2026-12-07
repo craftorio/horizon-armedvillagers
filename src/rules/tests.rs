@@ -66,7 +66,7 @@ fn a_half_armed_guard_only_gains_what_it_lacks() {
 
 #[test]
 fn a_remembered_key_round_trips_through_tags() {
-    let tags = ["guard_villagers:guard", "gv:p:104", "gv:q:64", "gv:r:100"];
+    let tags = ["armed_villagers:guard", "gv:p:104", "gv:q:64", "gv:r:100"];
     assert_eq!(remembered_from_tags(tags), Some([104, 64, 100]));
 }
 
@@ -87,7 +87,7 @@ fn an_incomplete_or_unparsable_key_is_forgotten() {
     assert_eq!(remembered_from_tags(["gv:p:104", "gv:q:x", "gv:r:100"]), None);
     assert_eq!(remembered_from_tags(Vec::<&str>::new()), None);
     // Tags that are not key tags are ignored, not fatal.
-    assert_eq!(remembered_from_tags(["guard_villagers:guard", "gv:heir"]), None);
+    assert_eq!(remembered_from_tags(["armed_villagers:guard", "gv:heir"]), None);
 }
 
 #[test]
@@ -96,7 +96,7 @@ fn only_the_three_axis_tags_are_key_tags() {
     assert!(is_key_tag("gv:q:-2147483648"));
     assert!(is_key_tag("gv:r:12"));
     assert!(!is_key_tag("gv:heir"));
-    assert!(!is_key_tag("guard_villagers:guard"));
+    assert!(!is_key_tag("armed_villagers:guard"));
 }
 
 #[test]

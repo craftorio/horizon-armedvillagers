@@ -1,4 +1,4 @@
-//! The server half of Guard Villagers, written against the new mod API.
+//! The server half of Armed Villagers, written against the new mod API.
 //!
 //! It runs on the authoritative level (`level_tick_post`, server side only).
 //! The retired `.hnmod` reached into `Game`'s private mob list and edited it in
@@ -147,7 +147,7 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, s: &Seen) {
     // A guard outruns a farmer and can see across its village. The modifier is
     // permanent and unique by id, so re-arming never stacks it.
     let speed = mod_api::AttributeModifier::new(
-        mod_api::Identifier::parse("guard_villagers:speed").unwrap(),
+        mod_api::Identifier::parse("armed_villagers:speed").unwrap(),
         rules::GUARD_SPEED,
         mod_api::AttributeOperation::AddValue,
     );
@@ -158,7 +158,7 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, s: &Seen) {
         mod_api::ModifierLifetime::Permanent,
     );
     let reach = mod_api::AttributeModifier::new(
-        mod_api::Identifier::parse("guard_villagers:reach").unwrap(),
+        mod_api::Identifier::parse("armed_villagers:reach").unwrap(),
         rules::VILLAGE_RADIUS,
         mod_api::AttributeOperation::AddValue,
     );
