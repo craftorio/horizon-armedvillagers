@@ -9,8 +9,9 @@ use mod_api::{
     ModelPart, PartPose, PosedParts, RegisterEntityLayersEvent,
 };
 
-use super::cache::{self, Drawn};
+use super::cache;
 use super::pose::{self, Frame, Poses};
+use super::worn::Worn;
 use super::{SPRITE, VILLAGER, armour, model, variant_sprite, worn};
 
 /// The original's guard scale (`GuardRenderer.scale`), the same as the villager's own; `model_frame` leaves it out.
@@ -56,10 +57,12 @@ fn show(root: &mut ModelPart, path: [&str; 2], visible: bool) {
     }
 }
 
-/// Whether the main hand holds a bow or a crossbow (the quiver shows then).
-fn ranged(g: &Drawn) -> bool {
-    let id = g.look.worn.main.as_ref().and_then(worn::item_id);
-    matches!(id.as_deref(), Some("minecraft:bow" | "minecraft:crossbow"))
+/// Which extra parts show (`GuardRenderer`): the shoulder pads without a chestplate, the quiver with a bow or a
+/// crossbow in the main hand.
+fn extras(w: &Worn) -> (bool, bool) {
+    let id = w.main.as_ref().and_then(worn::item_id);
+    let quiver = matches!(id.as_deref(), Some("minecraft:bow" | "minecraft:crossbow"));
+    (w.armour[1].is_none(), quiver)
 }
 
 /// `ModelPart.translateAndRotate`: into an arm's frame.
@@ -123,10 +126,10 @@ impl EntityRenderLayer for GuardLayer {
             armour: armour::bake(),
         });
         apply(&mut m.body, &poses);
-        let pads = g.look.worn.armour[1].is_none();
+        let (pads, quiver) = extras(&g.look.worn);
         show(&mut m.body, ["right_arm", "shoulderPad_left"], pads);
         show(&mut m.body, ["left_arm", "shoulderPad_right"], pads);
-        show(&mut m.body, ["body", "quiver"], ranged(&g));
+        show(&mut m.body, ["body", "quiver"], quiver);
         d.model_frame();
         d.translate([0.0, FEET, 0.0]);
         d.scale([SCALE; 3]);
@@ -163,5 +166,19 @@ mod tests {
         let red = body_tint(true);
         assert_eq!(red >> 16, 0xFF);
         assert!((red >> 8) & 0xFF < 0xFF && red & 0xFF < 0xFF);
+    }
+
+    #[test]
+    fn pads_show_without_a_chestplate_and_the_quiver_with_a_bow() {
+        let mut w = Worn::default();
+        assert_eq!(extras(&w), (true, false));
+        w.armour[1] = Some(worn::Armour::default());
+        let mut held = mod_api::Compound::new();
+        held.insert("id".into(), mod_api::Tag::String("minecraft:crossbow".into()));
+        w.main = Some(held.clone());
+        assert_eq!(extras(&w), (false, true));
+        held.insert("id".into(), mod_api::Tag::String("minecraft:iron_sword".into()));
+        w.main = Some(held);
+        assert_eq!(extras(&w), (false, false));
     }
 }

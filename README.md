@@ -61,6 +61,27 @@ is `examples/armed_villagers.toml`.
 | `[healing] smith_range`, `smith_repair`, `smith_repairs_per_day` | 8, 25, 12 | a smith's repair: range, durability for each piece, limit for each game day |
 | `[healing] rest_after_seconds`, `rest_heal`, `rest_interval_seconds` | 30, 1, 10 | a guard not hurt for 30 s heals 1 every 10 s |
 
+## Look
+
+On the client each guard is drawn as a guard of seymourimadeit's Guard Villagers instead of a villager
+(`src/look/`, OpenSpec change `guard-look`). The server keeps a small synced mark on each guard
+(`armed_villagers:guard_look`): its villager type, whether it is aggressive, a count of its hits, and what it wears
+and holds (a client cannot read another entity's equipment). The client hides the villager's model parts of a guard
+(`render_living_pre`, so the name tag and the shadow stay) and a layer on `minecraft:villager` draws the guard model
+in the villager's model frame: the base texture, the biome texture of its villager type (plains for a type with
+none), the armour with dye and glint, the items in its hands, the shoulder pads without a chestplate. It walks,
+turns its head, raises its weapon while aggressive, swings at each hit, is tinted red when hurt, and lies in its bed
+and falls over as a villager does.
+
+`armed_villagers-client.toml` (a client config, this computer only; read when the game starts):
+
+| Key | Default | Meaning |
+|---|---|---|
+| `[look] enabled` | true | false draws guards as plain villagers (for a slow computer) |
+
+The textures are copied from the original and All Rights Reserved: this repository stays private until each file
+in `docs/replace-before-public.md` is redrawn. See `NOTICE.md`.
+
 ## Build and check
 
 `make check` runs the line limit, `cargo fmt --check`, clippy with `-D warnings` and the tests. The wasm package is

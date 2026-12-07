@@ -88,23 +88,25 @@ Steps 1 to 6 are the spike (design D6): stop and report to the owner when one fa
 
 ## 7. The pose
 
-- [ ] 7.1 `src/look/pose.rs`: head, walk, idle sway, item arm pose (design D4), as a pure function. Unit tests:
+- [x] 7.1 `src/look/pose.rs`: head, walk, idle sway, item arm pose (design D4), as a pure function. Unit tests:
       standing still gives the rest pose; the legs swing opposite; the head follows `y_rot` and `x_rot`.
 - [ ] 7.2 Aggressive raised arm, from the attachment. Unit test. Check in game: a guard chasing a zombie holds its
       sword high.
 - [ ] 7.3 The swing: the server counts the hits of a guard (`src/server/alert.rs`, design D1); the client starts a
       6-tick swing when the count changes. Unit test: the swing's progress from the tick; no swing on the first
       sight of a guard. Check in game: the guard swings at each hit (a short video or two screenshots).
-- [ ] 7.4 Hurt flash: if the layer's draw is not red when hurt, tint it from `has_red_overlay`. Check in game: hit a
+- [x] 7.4 Hurt flash: if the layer's draw is not red when hurt, tint it from `has_red_overlay`. Check in game: hit a
       guard.
+      Done: the layer gets no red overlay (11-s3-death); the body is tinted 0xFF8080 while `has_red_overlay`
+      (armour and items not, as in vanilla). 19-s7-hurt.
 - [ ] 7.5 Shoulder pads without a chestplate, the quiver with a bow or crossbow. Unit test of the rules. Check in
       game: take one guard's chestplate off (`/item replace entity ... with air`).
 
 ## 8. Finish
 
-- [ ] 8.1 `NOTICE.md`: credit seymourimadeit's Guard Villagers (MIT code: the model geometry and poses) and the
+- [x] 8.1 `NOTICE.md`: credit seymourimadeit's Guard Villagers (MIT code: the model geometry and poses) and the
       textures (All Rights Reserved, private, to be redrawn), design D10.
-- [ ] 8.2 `README.md`: a "Look" section (what is drawn, the client config, the copied art and its list).
+- [x] 8.2 `README.md`: a "Look" section (what is drawn, the client config, the copied art and its list).
 - [ ] 8.3 A last game check: a village by day and by night, a fight with zombies, a named guard, a guard on a
       lead. Screenshots in one folder.
 - [ ] 8.4 Plain villagers, a zombie villager and a wandering trader look as in vanilla. Check in game.
