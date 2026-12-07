@@ -18,6 +18,7 @@ use crate::rules::{self, Villager};
 
 mod alert;
 mod care;
+mod sleep;
 
 /// Item keys are resolved once at registration, then reused every tick.
 static ITEMS: OnceLock<Items> = OnceLock::new();
@@ -222,6 +223,7 @@ fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) {
     }
 
     // A hit on a villager calls the guards; a hurt guard is cared for.
+    sleep::run(host, level, &seen, &cfg);
     alert::run(host, level, &seen, &cfg);
     care::run(host, level, &seen, &cfg);
 
@@ -355,6 +357,15 @@ impl Hooks for GuardMod {
     /// Only listens: the hit is queued, and the next level tick (which may write) answers it.
     fn living_damage_post(&self, _level: &mut dyn LevelRandomHost, event: &mut LivingDamagePostEvent<'_>) {
         alert::record(event);
+    }
+
+    /// A guard with a hostile mob near it or its village may not go on sleeping.
+    fn can_continue_sleeping(
+        &self,
+        _host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::CanContinueSleepingEvent<'_>,
+    ) -> Option<bool> {
+        sleep::may_continue(event)
     }
 
     fn level_tick_post(&self, host: HostSide<'_>, event: &mut LevelTickPostEvent) {

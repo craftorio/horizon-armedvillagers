@@ -22,6 +22,7 @@ pub struct Settings {
     pub guard_speed: f64,
     pub chase_speed: f64,
     pub alert_range: f64,
+    pub wake_radius: f64,
     pub hostile_species: Vec<String>,
     pub care: CareParams,
 }
@@ -80,6 +81,7 @@ impl Settings {
             guard_speed: number(f, d, "guards", "speed_bonus", 0.0, 2.0)?,
             chase_speed: number(f, d, "guards", "chase_speed", 0.1, 4.0)?,
             alert_range: number(f, d, "alert", "range", 0.0, 128.0)?,
+            wake_radius: number(f, d, "sleep", "wake_radius", 0.0, 128.0)?,
             hostile_species: species,
             care: CareParams {
                 interval: seconds("interval_seconds", 600)?,

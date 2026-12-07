@@ -5,6 +5,7 @@
 //! rules, then writes the answers back through the mod API.
 
 pub mod care;
+pub mod sleep;
 
 /// The numbers of village grouping, from the config. The ratio is `guards` guards for every `villagers` villagers
 /// of a village, rounded up: 1 for 3 gives 2 guards for 4 villagers. Guards are added on top, never taken from

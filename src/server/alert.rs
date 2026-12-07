@@ -3,7 +3,8 @@
 //! `living_damage_post` only listens (its level host cannot write), so each hit is queued there and answered by
 //! the next level tick, which has a writable host. Used: `living_damage_post` for the hit (victim, the damage
 //! source's causing entity), `mob_set_target` for the call. A villager is not brain-backed in this engine, so its
-//! target is writable. A guard that is hit calls its mates itself (`HurtByTarget { alert: true }`).
+//! target is writable. A hit on an iron golem calls the guards the same way. A sleeping guard is woken before it
+//! gets the target. A guard that is hit calls its mates itself (`HurtByTarget { alert: true }`).
 
 use std::sync::Mutex;
 
@@ -36,7 +37,7 @@ pub fn record(event: &LivingDamagePostEvent<'_>) {
     let Ok(victim) = u32::try_from(event.entity) else {
         return;
     };
-    if victim == attacker || event.kind != "minecraft:villager" {
+    if victim == attacker || !matches!(event.kind, "minecraft:villager" | "minecraft:iron_golem") {
         return;
     }
     if let Ok(mut hits) = HITS.lock() {
@@ -61,6 +62,10 @@ pub fn run(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], cfg: &Sett
     let now = level.game_time(host).unwrap_or(0);
     let mut later = Vec::new();
     for hit in hits {
+        if let Some(at) = golem_position(host, level, hit.victim) {
+            call_guards(host, seen, at, hit.attacker, cfg);
+            continue;
+        }
         let Some(victim) = seen.iter().find(|s| s.villager.id == hit.victim) else {
             if hit.age < MAX_AGE {
                 later.push(Hit {
@@ -74,7 +79,7 @@ pub fn run(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], cfg: &Sett
             super::care::hurt(level, hit.victim, now);
             continue;
         }
-        call_guards(host, seen, victim, hit.attacker, cfg);
+        call_guards(host, seen, victim.villager.pos, hit.attacker, cfg);
     }
     if let Ok(mut hits) = HITS.lock() {
         later.append(&mut hits);
@@ -82,7 +87,7 @@ pub fn run(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], cfg: &Sett
     }
 }
 
-fn call_guards(host: &mut dyn ServerHost, seen: &[Seen], victim: &Seen, attacker: u32, cfg: &Settings) {
+fn call_guards(host: &mut dyn ServerHost, seen: &[Seen], at: [f64; 3], attacker: u32, cfg: &Settings) {
     // A villager or a guard hitting a villager is not an enemy to hunt.
     if seen.iter().any(|s| s.villager.id == attacker) {
         return;
@@ -98,12 +103,22 @@ fn call_guards(host: &mut dyn ServerHost, seen: &[Seen], victim: &Seen, attacker
         .filter(|s| s.guard && s.alive && !s.baby)
         .map(|s| (s.villager.id, s.villager.pos))
         .collect();
-    for id in care::alerted(victim.villager.pos, &guards, cfg.alert_range) {
+    for id in care::alerted(at, &guards, cfg.alert_range) {
         let Some(guard) = seen.iter().find(|s| s.villager.id == id) else {
             continue;
         };
+        super::sleep::wake(host, guard);
         if let Some(mob) = host.mob(guard.entity) {
             let _ = mob.set_target(host, Some(target));
         }
     }
+}
+
+/// Where the iron golem `id` of this level stands, when `id` is one.
+fn golem_position(host: &dyn ServerHost, level: LevelRef, id: u32) -> Option<[f64; 3]> {
+    let e = host.entity(id)?;
+    if e.kind(host)?.id(host) != "minecraft:iron_golem" || e.level(host)? != level {
+        return None;
+    }
+    e.position(host)
 }

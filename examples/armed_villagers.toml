@@ -19,6 +19,11 @@ chase_speed = 1.5
 # the attacker (0 turns it off)
 range = 32.0
 
+[sleep]
+# guards sleep at night as villagers do. A hostile mob (the list below) within this many blocks of a sleeping
+# guard or of its village wakes the guard and keeps it awake, and it goes to fight (0 turns it off)
+wake_radius = 16.0
+
 [enemies]
 # the species a guard hunts without being hit first (creepers are left out on purpose)
 hostile_species = [

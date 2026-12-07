@@ -22,6 +22,12 @@ one is added.
 
 - **Alert.** When a plain villager is hurt by a mob or a player, the guards within `[alert] range` of it attack the
   attacker. (Hit a guard and its mates already come, through `HurtByTarget`.)
+- **Alert on a golem.** A hit on an iron golem calls the guards the same way. A sleeping guard is woken first, then
+  it gets the target.
+- **Sleep and danger.** Guards sleep at night as villagers do. A hostile mob (the `[enemies]` list) within
+  `[sleep] wake_radius` of a sleeping guard or of its village wakes the guard, and it gets the nearest hostile as its
+  target. While the danger lasts, the `can_continue_sleeping` hook keeps the guard up. The check runs twice a second,
+  so the villager brain does not lay it down and wake it every tick. Rules: `src/rules/sleep.rs`.
 - **Care.** Once a second each guard looks around. A hurt guard near a cleric villager gets health and heart
   particles; a guard near a toolsmith, weaponsmith or armourer gets durability back on its sword, shield and armour;
   a guard that was not hurt for a while heals slowly. Each guard has a daily limit of cleric heals and smith
@@ -48,6 +54,7 @@ is `examples/armed_villagers.toml`.
 | `[guards] speed_bonus` | 0.62 | extra walking speed of a guard |
 | `[guards] chase_speed` | 1.5 | speed multiplier while running to a target |
 | `[alert] range` | 32 | guards this close to a hit villager attack the attacker; 0 turns it off |
+| `[sleep] wake_radius` | 16 | a hostile mob this close to a sleeping guard or its village wakes it; 0 turns it off |
 | `[enemies] hostile_species` | zombies, skeletons, raiders and more | species a guard hunts unprovoked (no creepers) |
 | `[healing] interval_seconds` | 4 | seconds between two care rounds of a guard |
 | `[healing] cleric_range`, `cleric_heal`, `cleric_heals_per_day` | 8, 4, 12 | a cleric's heal: range in blocks, health, limit for each game day |
