@@ -1,12 +1,11 @@
 # Guard Villagers — WebAssembly `.hmod`
 
-This directory is the 0.8.0 port of Guard Villagers to Horizon's sandboxed mod API. The old
-`.hnmod` mixin tree at the repository root remains for history; this is the installable build.
+Guard Villagers 0.8.0 for Horizon's sandboxed mod API, by CGRLabs (MIT). This is the Craftorio fork, branch
+`horizon`: the mod sits at the repository root and builds against craftorio/horizon (`HORIZON_COMMIT`).
 
 - **id:** `guard_villagers`
 - **kind:** WebAssembly (`mod`, side `both`)
-- **SDK:** `0b14f8acfd97fa2c750e42795249dcc981178ca4`
-- **Toolchain:** Rust 1.99.1, target `wasm32-wasip1`
+- **Target:** `wasm32-wasip1`
 
 ## Behaviour
 
@@ -22,16 +21,5 @@ thin adapter to Horizon handles, goals, equipment and item keys.
 
 ## Build and check
 
-```sh
-cd hmod
-RUSTUP_TOOLCHAIN=1.99.1 cargo test
-cargo horizon-mod build --wasm
-RUSTUP_TOOLCHAIN=1.99.1 cargo horizon-mod check
-cargo horizon-mod check target/horizon-mod/guard_villagers.hmod --json
-```
-
-The repository root pins an older toolchain for the legacy `.hnmod` tree, so set
-`RUSTUP_TOOLCHAIN=1.99.1` when running plain Cargo or the source check from `hmod/`.
-`cargo horizon-mod build --wasm` selects the pinned toolchain itself and also generates
-`mod.wasm`, which is a build artifact and is not committed.
-
+`make check` runs the line limit, `cargo fmt --check`, clippy with `-D warnings` and the tests. The wasm package is
+built by `make horizon-mods` of craftorio-launcher (see `docs/decisions.md` there). See `NOTICE.md` for credits.
