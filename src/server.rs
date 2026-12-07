@@ -7,8 +7,8 @@
 //! mutable state in the sandboxed guest.
 
 use mod_api::{
-    self, EntityRef, EquipmentSlot, GoalSpec, Hooks, HostSide, ItemKey, ItemStack,
-    LevelTickPostEvent, LivingRef, MobFilter, MobRef, Registrar, RegistrationContext, SpawnReason,
+    self, EntityRef, EquipmentSlot, GoalSpec, Hooks, HostSide, ItemKey, ItemStack, LevelTickPostEvent, LivingRef,
+    MobFilter, MobRef, Registrar, RegistrationContext, SpawnReason,
 };
 use std::sync::OnceLock;
 
@@ -31,13 +31,27 @@ struct Items {
 /// left out, as in the original: a guard that charges a creeper loses a village.
 fn hostile_species() -> Vec<String> {
     [
-        "minecraft:zombie", "minecraft:husk", "minecraft:zombie_villager",
-        "minecraft:skeleton", "minecraft:stray", "minecraft:wither_skeleton",
-        "minecraft:spider", "minecraft:cave_spider", "minecraft:enderman",
-        "minecraft:witch", "minecraft:vindicator", "minecraft:evoker",
-        "minecraft:pillager", "minecraft:ravager", "minecraft:zoglin",
-        "minecraft:piglin", "minecraft:piglin_brute", "minecraft:drowned",
-        "minecraft:phantom", "minecraft:slime", "minecraft:mage",
+        "minecraft:zombie",
+        "minecraft:husk",
+        "minecraft:zombie_villager",
+        "minecraft:skeleton",
+        "minecraft:stray",
+        "minecraft:wither_skeleton",
+        "minecraft:spider",
+        "minecraft:cave_spider",
+        "minecraft:enderman",
+        "minecraft:witch",
+        "minecraft:vindicator",
+        "minecraft:evoker",
+        "minecraft:pillager",
+        "minecraft:ravager",
+        "minecraft:zoglin",
+        "minecraft:piglin",
+        "minecraft:piglin_brute",
+        "minecraft:drowned",
+        "minecraft:phantom",
+        "minecraft:slime",
+        "minecraft:mage",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -74,7 +88,9 @@ fn survey(host: &dyn mod_api::Host, level: mod_api::LevelRef) -> Vec<Seen> {
             continue;
         }
         let Some(pos) = e.position(host) else { continue };
-        let Some(living): Option<LivingRef> = host.living(e) else { continue };
+        let Some(living): Option<LivingRef> = host.living(e) else {
+            continue;
+        };
         let baby = living.baby(host).unwrap_or(false);
         let alive = living.health(host).unwrap_or(0.0) > 0.0;
         let tags = e.tags(host).unwrap_or_default();
@@ -85,7 +101,14 @@ fn survey(host: &dyn mod_api::Host, level: mod_api::LevelRef) -> Vec<Seen> {
         // farms, and handles generated villages too (0.7.1, five seeds).
         let key = remembered_key(host, e);
         let villager = Villager { id: e.id(), key, pos };
-        out.push(Seen { villager, entity: e, guard, baby, alive, remembered: key });
+        out.push(Seen {
+            villager,
+            entity: e,
+            guard,
+            baby,
+            alive,
+            remembered: key,
+        });
     }
     out
 }
@@ -93,7 +116,9 @@ fn survey(host: &dyn mod_api::Host, level: mod_api::LevelRef) -> Vec<Seen> {
 /// Give a new guard its kit: armour, weapon, speed, reach, and combat goals.
 fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, s: &Seen) {
     let id = s.villager.id;
-    let Some(living): Option<LivingRef> = host.living(s.entity) else { return };
+    let Some(living): Option<LivingRef> = host.living(s.entity) else {
+        return;
+    };
     let (_, main, off) = rules::loadout(id);
 
     let armor = [
@@ -101,7 +126,14 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, s: &Seen) {
         (EquipmentSlot::Chest, items.chestplate),
         (EquipmentSlot::Legs, items.leggings),
         (EquipmentSlot::Feet, items.boots),
-        (EquipmentSlot::MainHand, if main == rules::CROSSBOW { items.crossbow } else { items.sword }),
+        (
+            EquipmentSlot::MainHand,
+            if main == rules::CROSSBOW {
+                items.crossbow
+            } else {
+                items.sword
+            },
+        ),
     ];
     for (slot, key) in armor {
         if living.equipment(host, slot).is_none() {
@@ -120,7 +152,10 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, s: &Seen) {
         mod_api::AttributeOperation::AddValue,
     );
     let _ = living.add_attribute_modifier(
-        host, "minecraft:movement_speed", speed, mod_api::ModifierLifetime::Permanent,
+        host,
+        "minecraft:movement_speed",
+        speed,
+        mod_api::ModifierLifetime::Permanent,
     );
     let reach = mod_api::AttributeModifier::new(
         mod_api::Identifier::parse("guard_villagers:reach").unwrap(),
@@ -128,10 +163,15 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, s: &Seen) {
         mod_api::AttributeOperation::AddValue,
     );
     let _ = living.add_attribute_modifier(
-        host, "minecraft:follow_range", reach, mod_api::ModifierLifetime::Permanent,
+        host,
+        "minecraft:follow_range",
+        reach,
+        mod_api::ModifierLifetime::Permanent,
     );
 
-    let Some(mob): Option<MobRef> = host.mob(s.entity) else { return };
+    let Some(mob): Option<MobRef> = host.mob(s.entity) else {
+        return;
+    };
     // `add_goal` appends to the selector; it does not replace a goal of the
     // same kind. Adding these every tick would give a loaded village two more
     // goal objects per guard per tick, without bound, so read the selectors
@@ -144,21 +184,29 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, s: &Seen) {
     let missing = rules::missing_goals(&goal_ids, &target_ids);
 
     if missing.melee {
-        let _ = mob.add_goal(host, 1, &GoalSpec::MeleeAttack {
-            speed: rules::CHASE_SPEED,
-            follow_unseen: true,
-        });
+        let _ = mob.add_goal(
+            host,
+            1,
+            &GoalSpec::MeleeAttack {
+                speed: rules::CHASE_SPEED,
+                follow_unseen: true,
+            },
+        );
     }
     if missing.hurt_by_target {
         let _ = mob.add_target_goal(host, 1, &GoalSpec::HurtByTarget { alert: true });
     }
     if missing.nearest_target {
-        let _ = mob.add_target_goal(host, 2, &GoalSpec::NearestTarget {
-            prey: MobFilter::Species(hostile_species()),
-            must_see: false,
-            must_reach: false,
-            interval: 5,
-        });
+        let _ = mob.add_target_goal(
+            host,
+            2,
+            &GoalSpec::NearestTarget {
+                prey: MobFilter::Species(hostile_species()),
+                must_see: false,
+                must_reach: false,
+                interval: 5,
+            },
+        );
     }
 }
 
@@ -232,7 +280,10 @@ fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) {
     });
 
     for village in &villages {
-        for s in seen.iter().filter(|s| village.guards.iter().any(|g| g.id == s.villager.id)) {
+        for s in seen
+            .iter()
+            .filter(|s| village.guards.iter().any(|g| g.id == s.villager.id))
+        {
             remember_village(host, s.entity, village.key);
         }
     }
@@ -246,10 +297,20 @@ fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) {
             let _ = e.add_tag(host, rules::GUARD_TAG);
             remember_village(host, e, village.key);
             let id = e.id();
-            let Some(living): Option<LivingRef> = host.living(e) else { continue };
+            let Some(living): Option<LivingRef> = host.living(e) else {
+                continue;
+            };
             let mut s = Seen {
-                villager: Villager { id, key: Some(village.key), pos },
-                entity: e, guard: true, baby: false, alive: true, remembered: Some(village.key),
+                villager: Villager {
+                    id,
+                    key: Some(village.key),
+                    pos,
+                },
+                entity: e,
+                guard: true,
+                baby: false,
+                alive: true,
+                remembered: Some(village.key),
             };
             let _ = &mut s;
             let _ = living;

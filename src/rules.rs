@@ -112,7 +112,7 @@ pub enum Role {
 }
 
 pub fn role_of(id: u32) -> Role {
-    if id % 3 == 0 {
+    if id.is_multiple_of(3) {
         Role::Archer
     } else if id % 3 == 1 {
         Role::Shield
@@ -161,7 +161,12 @@ pub struct Village {
 
 impl Village {
     pub fn new(key: [i32; 3], own: bool) -> Self {
-        Self { key, own, regular: Vec::new(), guards: Vec::new() }
+        Self {
+            key,
+            own,
+            regular: Vec::new(),
+            guards: Vec::new(),
+        }
     }
 
     pub fn add(&mut self, v: Villager) {
@@ -245,7 +250,9 @@ pub fn rebalance(villages: &mut [Village]) {
                 if from == to || b.missing() == 0 {
                     continue;
                 }
-                let Some(i) = a.nearest_guard_to(b.centre()) else { continue };
+                let Some(i) = a.nearest_guard_to(b.centre()) else {
+                    continue;
+                };
                 let d = distance(a.guards[i].pos, b.centre());
                 if best.is_none_or(|(bd, _, _, _)| d < bd) {
                     best = Some((d, from, to, i));
@@ -261,10 +268,10 @@ pub fn rebalance(villages: &mut [Village]) {
 /// The village a guard belongs to: the one whose name it remembers, else the
 /// nearest however far. A guard is never allowed to belong to nothing.
 pub fn village_for(pos: [f64; 3], remembered: Option<[i32; 3]>, villages: &[Village]) -> Option<usize> {
-    if let Some(key) = remembered {
-        if let Some(i) = villages.iter().position(|v| v.key == key) {
-            return Some(i);
-        }
+    if let Some(key) = remembered
+        && let Some(i) = villages.iter().position(|v| v.key == key)
+    {
+        return Some(i);
     }
     let mut best: Option<(usize, f64)> = None;
     for (i, village) in villages.iter().enumerate() {
@@ -339,205 +346,4 @@ pub fn spawn_point(village: &Village, n: usize) -> [f64; 3] {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn v(id: u32, key: Option<[i32; 3]>, pos: [f64; 3]) -> Villager {
-        Villager { id, key, pos }
-    }
-
-    /// What one `arm` pass does to a mob's two selectors: append the goals the
-    /// kinds read back missing, as `server::arm` does through the host.
-    fn arm_once(goals: &mut Vec<&'static str>, targets: &mut Vec<&'static str>) {
-        let missing = missing_goals(goals, targets);
-        if missing.melee {
-            goals.push(MELEE_GOAL);
-        }
-        if missing.hurt_by_target {
-            targets.push(HURT_BY_TARGET_GOAL);
-        }
-        if missing.nearest_target {
-            targets.push(NEAREST_TARGET_GOAL);
-        }
-    }
-
-    #[test]
-    fn repeated_arming_leaves_goal_counts_stable() {
-        let mut goals: Vec<&'static str> = Vec::new();
-        let mut targets: Vec<&'static str> = Vec::new();
-
-        arm_once(&mut goals, &mut targets);
-        assert_eq!((goals.len(), targets.len()), (1, 2));
-        assert_eq!(missing_goals(&goals, &targets), MissingGoals::default());
-
-        // The tick re-arms every live guard every tick: a thousand ticks must
-        // not add a single goal. This is the regression the review asked for.
-        for _ in 0..1000 {
-            arm_once(&mut goals, &mut targets);
-        }
-        assert_eq!((goals.len(), targets.len()), (1, 2));
-    }
-
-    #[test]
-    fn a_reloaded_chunk_gets_its_goals_back() {
-        // A chunk reload rebuilds both selectors empty, so arming adds them
-        // once more rather than treating the guard as already armed.
-        let mut goals: Vec<&'static str> = Vec::new();
-        let mut targets: Vec<&'static str> = Vec::new();
-        assert_eq!(
-            missing_goals(&goals, &targets),
-            MissingGoals { melee: true, hurt_by_target: true, nearest_target: true }
-        );
-        arm_once(&mut goals, &mut targets);
-        arm_once(&mut goals, &mut targets);
-        assert_eq!((goals.len(), targets.len()), (1, 2));
-    }
-
-    #[test]
-    fn a_half_armed_guard_only_gains_what_it_lacks() {
-        let mut goals = vec![MELEE_GOAL];
-        let mut targets = vec![NEAREST_TARGET_GOAL];
-        arm_once(&mut goals, &mut targets);
-        assert_eq!(goals, vec![MELEE_GOAL]);
-        assert_eq!(targets, vec![NEAREST_TARGET_GOAL, HURT_BY_TARGET_GOAL]);
-    }
-
-    #[test]
-    fn a_remembered_key_round_trips_through_tags() {
-        let tags = ["guard_villagers:guard", "gv:p:104", "gv:q:64", "gv:r:100"];
-        assert_eq!(remembered_from_tags(tags), Some([104, 64, 100]));
-    }
-
-    #[test]
-    fn a_mixed_key_is_forgotten_rather_than_guessed() {
-        // The old coordinate tags were never removed, so both villages were
-        // readable at once. That is not a key; the guard is regrouped instead.
-        let tags = ["gv:p:104", "gv:q:64", "gv:r:100", "gv:p:900"];
-        assert_eq!(remembered_from_tags(tags), None);
-        // A repeated identical value is still one key.
-        let tags = ["gv:p:104", "gv:q:64", "gv:r:100", "gv:p:104"];
-        assert_eq!(remembered_from_tags(tags), Some([104, 64, 100]));
-    }
-
-    #[test]
-    fn an_incomplete_or_unparsable_key_is_forgotten() {
-        assert_eq!(remembered_from_tags(["gv:p:104", "gv:q:64"]), None);
-        assert_eq!(remembered_from_tags(["gv:p:104", "gv:q:x", "gv:r:100"]), None);
-        assert_eq!(remembered_from_tags(Vec::<&str>::new()), None);
-        // Tags that are not key tags are ignored, not fatal.
-        assert_eq!(remembered_from_tags(["guard_villagers:guard", "gv:heir"]), None);
-    }
-
-    #[test]
-    fn only_the_three_axis_tags_are_key_tags() {
-        assert!(is_key_tag("gv:p:0"));
-        assert!(is_key_tag("gv:q:-2147483648"));
-        assert!(is_key_tag("gv:r:12"));
-        assert!(!is_key_tag("gv:heir"));
-        assert!(!is_key_tag("guard_villagers:guard"));
-    }
-
-    #[test]
-    fn two_guards_for_every_three_villagers() {
-        assert_eq!(guards_for(0), 0);
-        assert_eq!(guards_for(1), 1);
-        assert_eq!(guards_for(2), 2);
-        assert_eq!(guards_for(3), 2);
-        assert_eq!(guards_for(4), 3);
-        assert_eq!(guards_for(5), 4);
-        assert_eq!(guards_for(6), 4);
-        assert_eq!(guards_for(8), 6);
-        assert_eq!(guards_for(12), 8);
-    }
-
-    #[test]
-    fn roles_cycle_archer_shield_sword() {
-        assert_eq!(role_of(3), Role::Archer);
-        assert_eq!(role_of(4), Role::Shield);
-        assert_eq!(role_of(5), Role::Sword);
-        assert_eq!(role_of(6), Role::Archer);
-    }
-
-    #[test]
-    fn neighbours_that_claimed_different_points_are_one_village() {
-        let mut villages = vec![
-            Village { key: [100, 64, 100], own: false, regular: vec![v(1, None, [100.0, 64.0, 100.0])], guards: vec![] },
-            Village { key: [104, 64, 100], own: false, regular: vec![v(2, None, [104.0, 64.0, 100.0])], guards: vec![] },
-            Village { key: [108, 64, 104], own: false, regular: vec![v(3, None, [108.0, 64.0, 104.0])], guards: vec![] },
-            Village { key: [112, 64, 108], own: false, regular: vec![v(4, None, [112.0, 64.0, 108.0])], guards: vec![] },
-        ];
-        merge_neighbours(&mut villages);
-        assert_eq!(villages.len(), 1);
-        assert_eq!(villages[0].regular.len(), 4);
-        assert_eq!(villages[0].missing(), 3);
-    }
-
-    #[test]
-    fn villages_apart_stay_apart() {
-        let mut villages = vec![
-            Village { key: [0, 64, 0], own: false, regular: vec![v(1, None, [0.0, 64.0, 0.0])], guards: vec![] },
-            Village { key: [200, 64, 0], own: false, regular: vec![v(2, None, [200.0, 64.0, 0.0])], guards: vec![] },
-        ];
-        merge_neighbours(&mut villages);
-        assert_eq!(villages.len(), 2);
-    }
-
-    #[test]
-    fn village_name_independent_of_mob_order() {
-        let a = [104i32, 64, 100];
-        let b = [100i32, 64, 100];
-        let mk = |order: &[[i32; 3]]| {
-            let mut vs: Vec<Village> = order.iter().map(|k| Village::new(*k, false)).collect();
-            for (i, k) in order.iter().enumerate() {
-                vs[i].add(v(i as u32 + 1, None, [k[0] as f64, k[1] as f64, k[2] as f64]));
-            }
-            merge_neighbours(&mut vs);
-            vs[0].key
-        };
-        assert_eq!(mk(&[a, b]), mk(&[b, a]));
-        assert_eq!(mk(&[a, b]), b);
-    }
-
-    #[test]
-    fn surplus_guard_lends_before_hiring() {
-        let mut villages = vec![
-            Village {
-                key: [0, 64, 0], own: false,
-                regular: (1..=6).map(|i| v(i, None, [(i - 1) as f64, 64.0, 0.0])).collect(),
-                guards: (1000..1008).map(|i| v(i, None, [0.0, 64.0, 0.0])).collect(),
-            },
-            Village {
-                key: [20, 64, 0], own: false,
-                regular: (20..=25).map(|i| v(i, None, [20.0 + (i - 20) as f64, 64.0, 0.0])).collect(),
-                guards: vec![],
-            },
-        ];
-        rebalance(&mut villages);
-        assert_eq!(villages[0].guards.len(), 4);
-        assert_eq!(villages[1].guards.len(), 4);
-        assert_eq!(villages[0].missing() + villages[1].missing(), 0);
-    }
-
-    #[test]
-    fn a_guard_walking_to_bed_still_belongs_to_its_village() {
-        let mut villages = vec![
-            Village::new([100, 64, 100], false),
-            Village::new([400, 64, 100], false),
-        ];
-        villages[0].add(v(1, None, [100.0, 64.0, 100.0]));
-        villages[1].add(v(2, None, [400.0, 64.0, 100.0]));
-        assert_eq!(village_for([140.0, 64.0, 100.0], Some([100, 64, 100]), &villages), Some(0));
-        assert_eq!(village_for([420.0, 64.0, 110.0], None, &villages), Some(1));
-        assert_eq!(village_for([0.0, 0.0, 0.0], None, &[]), None);
-    }
-
-    #[test]
-    fn grouping_creates_expected_guard_shortage() {
-        let regular: Vec<Villager> = (0..8)
-            .map(|i| v(i, Some([100 + i as i32, 64, 100]), [100.0 + i as f64, 64.0, 100.0]))
-            .collect();
-        let villages = group_villages(regular, vec![], &|_| None);
-        assert_eq!(villages.len(), 1);
-        assert_eq!(villages[0].missing(), 6);
-    }
-}
+mod tests;
