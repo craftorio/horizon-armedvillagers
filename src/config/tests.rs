@@ -11,6 +11,7 @@ fn the_default_is_the_plan() {
     assert_eq!((s.params.guards, s.params.villagers), (1, 3));
     assert_eq!(s.params, Params::default());
     assert_eq!(s.care, CareParams::default());
+    assert_eq!(s.armour, crate::rules::armour::ArmourChances::default());
     assert_eq!(s.alert_range, 32.0);
     assert_eq!(s.wake_radius, 16.0);
     assert_eq!((s.breed_radius, s.guard_speed, s.chase_speed), (5.0, 0.62, 1.5));

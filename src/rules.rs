@@ -4,6 +4,7 @@
 //! host-facing code in `server.rs` gathers the world into snapshots, calls these
 //! rules, then writes the answers back through the mod API.
 
+pub mod armour;
 pub mod care;
 pub mod sleep;
 

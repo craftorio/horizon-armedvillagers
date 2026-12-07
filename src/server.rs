@@ -94,6 +94,20 @@ fn survey(host: &dyn mod_api::ServerHost, level: mod_api::LevelRef) -> Vec<Seen>
     out
 }
 
+/// The armour set of guard `s`: the one kept in its tags, else a new one, kept in a tag from then on (a mod cannot
+/// read an entity's UUID, so the first choice is seeded from its id and where it stands; the tag keeps it).
+fn armour_set(host: &mut dyn mod_api::ServerHost, s: &Seen, chances: &rules::armour::ArmourChances) -> u8 {
+    let tags = s.entity.tags(&*host).unwrap_or_default();
+    if let Some(set) = rules::armour::from_tags(tags.iter().map(String::as_str)) {
+        return set;
+    }
+    let [x, y, z] = s.villager.pos.map(|v| v.to_bits());
+    let seed = u128::from(s.villager.id) << 96 ^ u128::from(x ^ y.rotate_left(21) ^ z.rotate_left(42));
+    let set = rules::armour::armour_set(seed, chances);
+    let _ = s.entity.add_tag(host, &rules::armour::tag(set));
+    set
+}
+
 /// Give a new guard its kit: armour, weapon, speed, reach, and combat goals.
 fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, cfg: &Settings, s: &Seen) {
     let id = s.villager.id;
@@ -101,6 +115,7 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, cfg: &Settings, s: &Se
         return;
     };
     look::mark::update(host, s.entity, &cfg.uniforms);
+    let set = armour_set(host, s, &cfg.armour);
     let armor = [
         (EquipmentSlot::Head, items.helmet),
         (EquipmentSlot::Chest, items.chestplate),
@@ -108,8 +123,10 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, cfg: &Settings, s: &Se
         (EquipmentSlot::Feet, items.boots),
         (EquipmentSlot::MainHand, items.sword),
     ];
-    for (slot, key) in armor {
-        if living.equipment(host, slot).is_none() {
+    for (i, (slot, key)) in armor.into_iter().enumerate() {
+        // its own set only: a lost piece comes back, a slot outside the set stays empty
+        let kept = i == 4 || rules::armour::wears(set, i);
+        if kept && living.equipment(host, slot).is_none() {
             let _ = living.set_equipment(host, slot, ItemStack::new(key, 1));
         }
     }

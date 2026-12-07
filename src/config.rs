@@ -4,6 +4,7 @@
 use std::sync::RwLock;
 
 use crate::rules::Params;
+use crate::rules::armour::ArmourChances;
 use crate::rules::care::CareParams;
 
 /// The file's name. A `Server` config: read by the side that runs the world.
@@ -26,6 +27,8 @@ pub struct Settings {
     pub hostile_species: Vec<String>,
     /// The uniform colours a village may take (`look::passes::UNIFORMS` names).
     pub uniforms: Vec<String>,
+    /// Which guards wear which armour.
+    pub armour: ArmourChances,
     pub care: CareParams,
 }
 
@@ -104,6 +107,15 @@ impl Settings {
             wake_radius: number(f, d, "sleep", "wake_radius", 0.0, 128.0)?,
             hostile_species: species,
             uniforms: uniforms(f, d)?,
+            armour: ArmourChances {
+                armoured: number(f, d, "armour", "armoured", 0.0, 1.0)?,
+                slots: [
+                    number(f, d, "armour", "head", 0.0, 1.0)?,
+                    number(f, d, "armour", "chest", 0.0, 1.0)?,
+                    number(f, d, "armour", "legs", 0.0, 1.0)?,
+                    number(f, d, "armour", "feet", 0.0, 1.0)?,
+                ],
+            },
             care: CareParams {
                 interval: seconds("interval_seconds", 600)?,
                 cleric_range: number(f, d, "healing", "cleric_range", 0.0, 64.0)?,

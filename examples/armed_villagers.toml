@@ -24,6 +24,16 @@ range = 32.0
 # guard or of its village wakes the guard and keeps it awake, and it goes to fight (0 turns it off)
 wake_radius = 16.0
 
+[armour]
+# the share of guards that wear any armour, 0 to 1; the others wear only their clothing
+armoured = 0.4
+# for an armoured guard, the chance of each piece (vanilla's zombie on Normal); a guard gets at least one. The set is
+# chosen once for each guard and kept: lost pieces come back, missing ones are never added
+head = 0.42
+chest = 0.56
+legs = 0.75
+feet = 1.0
+
 [look]
 # the colours of the guards' uniforms (their tunics). Each village takes one of them, the same for all its guards,
 # so guards stand out from the villagers' robes. Known colours: blue, red, green, brown, black

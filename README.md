@@ -11,8 +11,9 @@ Villagers 0.8.0 by CGRLabs (MIT) and on seymourimadeit's Guard Villagers (MIT co
 
 On each server-side level tick the mod surveys villagers and groups nearby villagers into villages. A village
 gets one guard for every three villagers (`ceil(villagers / 3)`; the ratio is a setting). Guards are persistent
-villagers marked with a mod-owned tag. Each carries iron armour and an iron sword, every second one a shield too
-(archers are a separate mod: see below). Guards get melee, hurt-by-target and nearest-hostile goals. A baby born near a guard
+villagers marked with a mod-owned tag. Each carries an iron sword, every second one a shield too; as vanilla's
+zombies, only some wear iron armour, and those a random set of pieces, chosen once and kept (`[armour]`). Archers are a separate mod
+(see below). Guards get melee, hurt-by-target and nearest-hostile goals. A baby born near a guard
 grows up into a guard when the village is short, and a surplus guard goes to a neighbouring village before a new
 one is added.
 
@@ -49,6 +50,8 @@ is `examples/armed_villagers.toml`.
 | `[guards] chase_speed` | 1.5 | speed multiplier while running to a target |
 | `[alert] range` | 32 | guards this close to a hit villager attack the attacker; 0 turns it off |
 | `[sleep] wake_radius` | 16 | a hostile mob this close to a sleeping guard or its village wakes it; 0 turns it off |
+| `[armour] armoured` | 0.4 | the share of guards that wear any armour; the others wear only their clothing |
+| `[armour] head`, `chest`, `legs`, `feet` | 0.42, 0.56, 0.75, 1.0 | for an armoured guard, the chance of each piece (vanilla's zombie on Normal); at least one |
 | `[look] uniforms` | blue, red, green, brown, black | the colours a village's guards may wear; each village takes one |
 | `[enemies] hostile_species` | zombies, skeletons, raiders and more | species a guard hunts unprovoked (no creepers) |
 | `[healing] interval_seconds` | 4 | seconds between two care rounds of a guard |
