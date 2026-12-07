@@ -24,7 +24,13 @@ struct Entry {
     /// The held stacks of `look.worn`, read for drawing.
     main: Option<ItemStack>,
     off: Option<ItemStack>,
+    /// Within [`NEAR`] blocks of the camera at the last tick.
+    near: bool,
 }
+
+/// How near a guard must be for its clothing pass (the owner's rule, 2026-12-08: the look costs more than 1 ms with
+/// 20 guards, so a guard farther away shows the villager skin, its type layer and its armour only).
+pub const NEAR: f64 = 32.0;
 
 /// What a frame draws of a guard.
 #[derive(Clone, Debug)]
@@ -34,6 +40,8 @@ pub struct Drawn {
     pub attack: f32,
     pub main: Option<ItemStack>,
     pub off: Option<ItemStack>,
+    /// Whether it is near enough for the clothing pass.
+    pub near: bool,
 }
 
 #[derive(Default)]
@@ -73,6 +81,7 @@ pub fn drawn(id: u32, now: f64) -> Option<Drawn> {
             attack,
             main: e.main.clone(),
             off: e.off.clone(),
+            near: e.near,
         })
     })
 }
@@ -86,6 +95,7 @@ fn next(old: Option<Entry>, look: GuardLook) -> Entry {
             swing_start: old.swing_start,
             main: old.main.filter(|_| old.look.worn.main == look.worn.main),
             off: old.off.filter(|_| old.look.worn.off == look.worn.off),
+            near: old.near,
             look,
         },
         // the first sight of a guard starts no swing
@@ -96,9 +106,16 @@ fn next(old: Option<Entry>, look: GuardLook) -> Entry {
     }
 }
 
+/// Whether a guard at `at` is within [`NEAR`] blocks of the camera at `camera`.
+fn near(camera: [f64; 3], at: [f64; 3]) -> bool {
+    let d: f64 = (0..3).map(|i| (camera[i] - at[i]).powi(2)).sum();
+    d <= NEAR * NEAR
+}
+
 /// Each client tick: the marks of the villagers drawn lately.
 pub fn tick(host: &mut dyn ClientHost) {
     let seen = with(|c| std::mem::take(&mut c.seen));
+    let camera = host.camera().map(|c| c.position);
     let view: &dyn mod_api::Host = &*host;
     let mut marks = Vec::new();
     if let Ok(rows) = view.query(&LOOK) {
@@ -106,7 +123,11 @@ pub fn tick(host: &mut dyn ClientHost) {
             if let AttachmentHolder::Entity(e) = row.holder
                 && seen.contains(&e.id())
             {
-                marks.push((e.id(), row.value.clone()));
+                let near = match (camera, e.position(view)) {
+                    (Some(c), Some(p)) => near(c, p),
+                    _ => true,
+                };
+                marks.push((e.id(), row.value.clone(), near));
             }
         }
     }
@@ -114,7 +135,11 @@ pub fn tick(host: &mut dyn ClientHost) {
         let mut old = std::mem::take(&mut c.guards);
         c.guards = marks
             .into_iter()
-            .map(|(id, look)| (id, next(old.remove(&id), look)))
+            .map(|(id, look, near)| {
+                let mut e = next(old.remove(&id), look);
+                e.near = near;
+                (id, e)
+            })
             .collect();
     });
     // a held stack is read from its NBT once, when it changes (an unknown item reads as none)
@@ -166,5 +191,12 @@ mod tests {
         assert_eq!(mid.attack, 0.5);
         assert_eq!(drawn(77, 107.0).unwrap().attack, 0.0);
         with(|c| c.guards.remove(&77));
+    }
+
+    #[test]
+    fn the_clothing_pass_is_for_guards_within_32_blocks() {
+        assert!(near([0.0, 64.0, 0.0], [20.0, 64.0, 20.0]));
+        assert!(near([0.0, 64.0, 0.0], [32.0, 64.0, 0.0]));
+        assert!(!near([0.0, 64.0, 0.0], [30.0, 64.0, 12.0]));
     }
 }

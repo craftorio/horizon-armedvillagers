@@ -27,6 +27,11 @@ range = 32.0
 # guard or of its village wakes the guard and keeps it awake, and it goes to fight (0 turns it off)
 wake_radius = 16.0
 
+[look]
+# the colours of the guards' uniforms (their tunics). Each village takes one of them, the same for all its guards,
+# so guards stand out from the villagers' robes. Known colours: blue, red, green, brown, black
+uniforms = ["blue", "red", "green", "brown", "black"]
+
 [enemies]
 # the species a guard hunts without being hit first (creepers are left out on purpose)
 hostile_species = [

@@ -103,6 +103,20 @@ pub fn off_hand(id: u32) -> Option<&'static str> {
     (id % 2 == 1).then_some(SHIELD)
 }
 
+/// The uniform colour of the village at `key`, one of `uniforms`: the same for every guard of a village and in
+/// every session, as the village point is (`remembered_from_tags`). A guard with no village takes the first.
+pub fn uniform(key: Option<[i32; 3]>, uniforms: &[String]) -> String {
+    let Some([x, y, z]) = key else {
+        return uniforms.first().cloned().unwrap_or_default();
+    };
+    if uniforms.is_empty() {
+        return String::new();
+    }
+    let h =
+        (x as u32).wrapping_mul(73_856_093) ^ (y as u32).wrapping_mul(19_349_663) ^ (z as u32).wrapping_mul(83_492_791);
+    uniforms[(h % uniforms.len() as u32) as usize].clone()
+}
+
 pub fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }

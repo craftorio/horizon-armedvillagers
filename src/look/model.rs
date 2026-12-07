@@ -1,171 +1,127 @@
-//! The guard model (design D4): the geometry of the original Guard Villagers' `GuardModel.createBodyLayer`
-//! (seymourimadeit, MIT), rebuilt with the mod API's builders. A humanoid body with a villager head, nose and hat,
-//! arms with shoulder pads, and a quiver on the back. Texture 128 x 128. Built and baked once, in the guest.
+//! The guard model (change `look-villager-skin`, design D5): the original Guard Villagers' humanoid shape
+//! (seymourimadeit, MIT) laid out on the vanilla villager's 64 x 64 texture, so the vanilla villager skin, its type
+//! layer and our clothing draw on one tree. Head, nose, hat, a 6 deep body and its robe, and legs are the
+//! villager's numbers (read from the game's model data); each arm is the villager's sleeve and a hand box from the
+//! crossed-arms bar. The robe grows 0.05, as vanilla's zombie villager. Shoulder pads and a quiver are parts that a
+//! draw shows only in the clothing pass. Built and baked once, in the guest.
 
 use mod_api::{CubeDeformation, CubeListBuilder, LayerDefinition, MeshDefinition, ModelPart, PartPose};
 
-/// The texture's size, in texels.
-pub const TEXTURE: u32 = 128;
+/// The texture's size, in texels: the vanilla villager's.
+pub const TEXTURE: u32 = 64;
 
-/// The guard's parts, at their rest pose; the shoulder pads and the quiver only when asked for, so a frame sends
-/// no part it hides (design D8).
-pub fn layer(pads: bool, quiver: bool) -> LayerDefinition {
+/// The parts a draw may hide, as paths: the pads, the quiver and the hat (the clothing's quiver lies on the hat's
+/// place of the texture).
+pub const PADS: [&str; 2] = ["left_arm/shoulderPad_right", "right_arm/shoulderPad_left"];
+pub const QUIVER: &str = "body/quiver";
+pub const HAT: &str = "head/hat";
+
+/// An arm: the sleeve (44, 22) and the hand (44, 38), on the left side mirrored.
+fn arm(x: f32, mirror: bool) -> CubeListBuilder {
+    let none = CubeDeformation::NONE;
+    let b = CubeListBuilder::create();
+    let b = if mirror { b.mirror() } else { b };
+    b.tex_offs(44, 22)
+        .add_box_with([x, -2.0, -2.0], [4.0, 8.0, 4.0], none)
+        .tex_offs(44, 38)
+        .add_box_with([x, 6.0, -2.0], [4.0, 4.0, 4.0], none)
+}
+
+/// The guard's parts at their rest pose.
+pub fn layer() -> LayerDefinition {
     let none = CubeDeformation::NONE;
     let mut mesh = MeshDefinition::new();
     let root = mesh.root();
-    let body = mesh.add_or_replace_child(
-        root,
-        "body",
-        CubeListBuilder::create().tex_offs(52, 50).add_box_with(
-            [-4.0, 0.0, -2.0],
-            [8.0, 12.0, 4.0],
-            CubeDeformation::new(0.25),
-        ),
-        PartPose::ZERO,
-    );
     let head = mesh.add_or_replace_child(
         root,
         "head",
         CubeListBuilder::create()
-            .tex_offs(49, 99)
+            .tex_offs(0, 0)
             .add_box_with([-4.0, -11.0, -4.0], [8.0, 10.0, 8.0], none),
         PartPose::offset(0.0, 1.0, 0.0),
     );
-    let right_arm = mesh.add_or_replace_child(
-        root,
-        "right_arm",
-        CubeListBuilder::create()
-            .tex_offs(32, 75)
-            .mirror()
-            .add_box_with([-3.0, -2.0, -2.0], [4.0, 12.0, 4.0], none),
-        PartPose::offset(-5.0, 2.0, 0.0),
-    );
-    let left_arm = mesh.add_or_replace_child(
-        root,
-        "left_arm",
-        CubeListBuilder::create()
-            .tex_offs(33, 48)
-            .add_box_with([-1.0, -2.0, -2.0], [4.0, 12.0, 4.0], none),
-        PartPose::offset(5.0, 2.0, 0.0),
-    );
-    if quiver {
-        mesh.add_or_replace_child(
-            body,
-            "quiver",
-            CubeListBuilder::create()
-                .tex_offs(100, 0)
-                .add_box_with([-2.5, -2.0, 0.0], [5.0, 10.0, 5.0], none),
-            PartPose::offset_and_rotation(0.5, 3.0, 2.3, 0.0, 0.0, 0.261_799_4),
-        );
-    }
     mesh.add_or_replace_child(
         head,
         "nose",
         CubeListBuilder::create()
-            .tex_offs(54, 0)
-            .add_box_with([-1.0, -1.0, -2.0], [2.0, 4.0, 2.0], none),
-        PartPose::offset(0.0, -3.0, -4.0),
+            .tex_offs(24, 0)
+            .add_box_with([-1.0, -1.0, -6.0], [2.0, 4.0, 2.0], none),
+        PartPose::offset(0.0, -3.0, 0.0),
     );
-    mesh.add_or_replace_child(
-        root,
-        "right_leg",
-        CubeListBuilder::create()
-            .tex_offs(16, 48)
-            .mirror()
-            .add_box_with([-2.0, 0.0, -2.0], [4.0, 12.0, 4.0], none),
-        PartPose::offset(-1.9, 12.0, 0.0),
-    );
-    mesh.add_or_replace_child(
-        root,
-        "left_leg",
-        CubeListBuilder::create()
-            .tex_offs(16, 28)
-            .add_box_with([-2.0, 0.0, -2.0], [4.0, 12.0, 4.0], none),
-        PartPose::offset(1.9, 12.0, 0.0),
-    );
-    if pads {
-        mesh.add_or_replace_child(
-            left_arm,
-            "shoulderPad_right",
-            CubeListBuilder::create()
-                .tex_offs(72, 33)
-                .mirror()
-                .add_box_with([0.0, 0.0, -3.0], [5.0, 3.0, 6.0], none),
-            PartPose::offset_and_rotation(-0.5, -3.5, 0.0, 0.0, 0.0, 0.349_065_85),
-        );
-        mesh.add_or_replace_child(
-            right_arm,
-            "shoulderPad_left",
-            CubeListBuilder::create()
-                .tex_offs(72, 33)
-                .add_box_with([-5.0, 0.0, -3.0], [5.0, 3.0, 6.0], none),
-            PartPose::offset_and_rotation(0.5, -3.5, 0.0, 0.0, 0.0, -0.349_065_85),
-        );
-    }
     mesh.add_or_replace_child(
         head,
         "hat",
-        CubeListBuilder::create()
-            .tex_offs(0, 0)
-            .add_box_with([-4.5, -12.0, -4.5], [9.0, 11.0, 9.0], none),
+        CubeListBuilder::create().tex_offs(32, 0).add_box_with(
+            [-4.0, -11.0, -4.0],
+            [8.0, 10.0, 8.0],
+            CubeDeformation::new(0.51),
+        ),
         PartPose::ZERO,
     );
+    let body = mesh.add_or_replace_child(
+        root,
+        "body",
+        CubeListBuilder::create()
+            .tex_offs(16, 20)
+            .add_box_with([-4.0, 0.0, -3.0], [8.0, 12.0, 6.0], none),
+        PartPose::ZERO,
+    );
+    mesh.add_or_replace_child(
+        body,
+        "jacket",
+        CubeListBuilder::create().tex_offs(0, 38).add_box_with(
+            [-4.0, 0.0, -3.0],
+            [8.0, 20.0, 6.0],
+            CubeDeformation::new(0.05),
+        ),
+        PartPose::ZERO,
+    );
+    mesh.add_or_replace_child(
+        body,
+        "quiver",
+        CubeListBuilder::create()
+            .tex_offs(32, 0)
+            .add_box_with([-2.5, -2.0, 0.0], [5.0, 10.0, 5.0], none),
+        PartPose::offset_and_rotation(0.5, 3.0, 3.3, 0.0, 0.0, 0.261_799_4),
+    );
+    let right_arm = mesh.add_or_replace_child(root, "right_arm", arm(-3.0, false), PartPose::offset(-5.0, 2.0, 0.0));
+    let left_arm = mesh.add_or_replace_child(root, "left_arm", arm(-1.0, true), PartPose::offset(5.0, 2.0, 0.0));
+    mesh.add_or_replace_child(
+        left_arm,
+        "shoulderPad_right",
+        CubeListBuilder::create()
+            .tex_offs(28, 46)
+            .mirror()
+            .add_box_with([0.0, 0.0, -3.0], [5.0, 3.0, 6.0], none),
+        PartPose::offset_and_rotation(-0.5, -3.5, 0.0, 0.0, 0.0, 0.349_065_85),
+    );
+    mesh.add_or_replace_child(
+        right_arm,
+        "shoulderPad_left",
+        CubeListBuilder::create()
+            .tex_offs(28, 46)
+            .add_box_with([-5.0, 0.0, -3.0], [5.0, 3.0, 6.0], none),
+        PartPose::offset_and_rotation(0.5, -3.5, 0.0, 0.0, 0.0, -0.349_065_85),
+    );
+    for (name, x, mirror) in [("right_leg", -1.9, false), ("left_leg", 1.9, true)] {
+        let b = CubeListBuilder::create();
+        let b = if mirror { b.mirror() } else { b };
+        mesh.add_or_replace_child(
+            root,
+            name,
+            b.tex_offs(0, 22)
+                .add_box_with([-2.0, 0.0, -2.0], [4.0, 12.0, 4.0], none),
+            PartPose::offset(x, 12.0, 0.0),
+        );
+    }
     LayerDefinition::create(mesh, TEXTURE, TEXTURE)
 }
 
-/// The guard model, baked in its four forms: index `pads * 2 + quiver`.
-pub fn bake() -> [ModelPart; 4] {
-    [(false, false), (false, true), (true, false), (true, true)].map(|(p, q)| layer(p, q).bake_root())
+/// The guard model, baked.
+pub fn bake() -> ModelPart {
+    layer().bake_root()
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn names(part: &ModelPart) -> Vec<&str> {
-        let mut n: Vec<&str> = part.children().map(|(name, _)| name).collect();
-        n.sort_unstable();
-        n
-    }
-
-    fn boxes(part: &ModelPart) -> usize {
-        part.polygons.len() / 6 + part.children().map(|(_, c)| boxes(c)).sum::<usize>()
-    }
-
-    #[test]
-    fn the_parts_are_the_originals() {
-        let root = layer(true, true).bake_root();
-        assert_eq!(
-            names(&root),
-            ["body", "head", "left_arm", "left_leg", "right_arm", "right_leg"]
-        );
-        assert_eq!(names(root.get_child("head").unwrap()), ["hat", "nose"]);
-        assert_eq!(names(root.get_child("body").unwrap()), ["quiver"]);
-        assert_eq!(names(root.get_child("right_arm").unwrap()), ["shoulderPad_left"]);
-        assert_eq!(names(root.get_child("left_arm").unwrap()), ["shoulderPad_right"]);
-        assert_eq!(boxes(&root), 11);
-        let bare = &bake()[0];
-        assert_eq!(names(bare.get_child("body").unwrap()), Vec::<&str>::new());
-        assert_eq!(boxes(bare), 8);
-    }
-
-    #[test]
-    fn the_head_box_lies_on_its_texture_place() {
-        let root = layer(false, false).bake_root();
-        let head = root.get_child("head").unwrap();
-        assert_eq!((head.x, head.y, head.z), (0.0, 1.0, 0.0));
-        // The box's net starts at (49, 99): its UVs fall in 49 + 0..32 across and 99 + 0..18 down of 128.
-        let (mut u0, mut v0, mut u1, mut v1) = (1.0f32, 1.0f32, 0.0f32, 0.0f32);
-        for p in &head.polygons {
-            for v in &p.vertices {
-                u0 = u0.min(v.u);
-                v0 = v0.min(v.v);
-                u1 = u1.max(v.u);
-                v1 = v1.max(v.v);
-            }
-        }
-        let t = TEXTURE as f32;
-        assert_eq!((u0 * t, v0 * t), (49.0, 99.0));
-        assert_eq!((u1 * t, v1 * t), (49.0 + 32.0, 99.0 + 18.0));
-    }
-}
+#[path = "model_tests.rs"]
+mod tests;

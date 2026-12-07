@@ -135,7 +135,7 @@ mod tests {
 
     #[test]
     fn each_posed_part_takes_its_pose_and_extras_their_kept_pose() {
-        let tree = super::super::model::layer(true, true).bake_root();
+        let tree = super::super::model::bake();
         let parts = Parts::of(&tree, &["body/quiver", "left_arm/shoulderPad_right", "nope"]);
         assert_eq!(parts.0.len(), 8);
         let mut poses = REST;

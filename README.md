@@ -49,6 +49,7 @@ is `examples/armed_villagers.toml`.
 | `[guards] chase_speed` | 1.5 | speed multiplier while running to a target |
 | `[alert] range` | 32 | guards this close to a hit villager attack the attacker; 0 turns it off |
 | `[sleep] wake_radius` | 16 | a hostile mob this close to a sleeping guard or its village wakes it; 0 turns it off |
+| `[look] uniforms` | blue, red, green, brown, black | the colours a village's guards may wear; each village takes one |
 | `[enemies] hostile_species` | zombies, skeletons, raiders and more | species a guard hunts unprovoked (no creepers) |
 | `[healing] interval_seconds` | 4 | seconds between two care rounds of a guard |
 | `[healing] cleric_range`, `cleric_heal`, `cleric_heals_per_day` | 8, 4, 12 | a cleric's heal: range in blocks, health, limit for each game day |
@@ -57,18 +58,24 @@ is `examples/armed_villagers.toml`.
 
 ## Look
 
-On the client each guard is drawn as a guard of seymourimadeit's Guard Villagers instead of a villager
-(`src/look/`, OpenSpec change `guard-look`). The server keeps a small synced mark on each guard
-(`armed_villagers:guard_look`): its villager type, whether it is aggressive, a count of its hits, and what it wears
-and holds (a client cannot read another entity's equipment). The client hides the villager's model parts of a guard
-(`render_living_pre`, so the name tag and the shadow stay) and a layer on `minecraft:villager` draws the guard model
-in the villager's model frame: the texture of its villager type (the original's base with its biome layer merged
-in; plains for a type with none), the armour with dye and glint, the items in its hands, the shoulder pads without a chestplate. It walks,
-turns its head, raises its weapon while aggressive, swings at each hit, is tinted red when hurt, and lies in its bed
-and falls over as a villager does.
+On the client each guard is drawn as a villager of its village with its arms at its sides, armed and in a uniform
+(`src/look/`, OpenSpec changes `guard-look` and `look-villager-skin`). The server keeps a small synced mark on each
+guard (`armed_villagers:guard_look`): its villager type, its village's uniform colour, whether it is aggressive, a
+count of its hits, and what it wears and holds (a client cannot read another entity's equipment). The client hides
+the villager's model parts of a guard (`render_living_pre`, so the name tag and the shadow stay) and a layer on
+`minecraft:villager` draws the guard model in the villager's model frame, in three passes on one model: the vanilla
+villager skin, the vanilla type layer of its villager type (plains for a type vanilla has none for), and our
+clothing in its village's colour. Then the armour with dye and glint, the items in its hands, the shoulder pads
+without a chestplate and the quiver with a bow. It walks, turns its head, raises its weapon while aggressive, swings
+at each hit, is tinted red when hurt, and lies in its bed and falls over as a villager does.
 
-The textures are copied from the original and All Rights Reserved: this repository stays private until each file
-in `docs/replace-before-public.md` is redrawn. See `NOTICE.md`.
+Each village takes one uniform colour of `[look] uniforms` (blue, red, green, brown, black), from its place, so all
+its guards wear the same colour. The clothing art is made by code from the model; `docs/clothing-layout.md` tells
+an artist where each part lies on the texture and how to rebuild it (`make clothing-art`).
+
+The look needs an engine with kept models (`keep_model` and `kept_model`, Horizon fork branch `kept-models`): the
+game keeps the guard's model once and the mod draws it by handle, so a guard costs little more than a villager. An
+engine without them refuses the mod.
 
 ## Build and check
 

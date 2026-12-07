@@ -1,5 +1,5 @@
-//! The layer on `minecraft:villager` that draws a guard (design D3): our model, its armour and the items in its
-//! hands, in vanilla's model frame, so the death tilt and the bed come for free. A layer has no host: it reads the
+//! The layer on `minecraft:villager` that draws a guard (design D3): our model in three texture passes (the vanilla
+//! skin, its type layer and our clothing, `passes`), its armour and the items in its hands, in vanilla's model frame, so the death tilt and the bed come for free. A layer has no host: it reads the
 //! cache the client tick filled.
 
 use std::sync::{Arc, Mutex};
@@ -11,9 +11,9 @@ use mod_api::{
 
 use super::cache;
 use super::kept;
+use super::passes::{self, Pass};
 use super::pose::{self, Frame, Poses};
-use super::worn::Worn;
-use super::{VILLAGER, armour, model, variant_sprite, worn};
+use super::{VILLAGER, armour, model};
 
 /// The original's guard scale (`GuardRenderer.scale`), the same as the villager's own; `model_frame` leaves it out.
 const SCALE: f32 = 0.9375;
@@ -28,9 +28,9 @@ fn body_tint(hurt: bool) -> u32 {
     if hurt { HURT } else { 0xFF_FFFF }
 }
 
-/// The guard model in its four forms (`model::bake`) and the four armour trees, baked once on the first draw.
+/// The guard model and the four armour trees, baked once on the first draw that has no kept models.
 struct Models {
-    body: [ModelPart; 4],
+    body: ModelPart,
     armour: [ModelPart; 4],
 }
 
@@ -52,31 +52,22 @@ pub fn apply(root: &mut ModelPart, p: &Poses) {
     set(root, "left_leg", p.left_leg);
 }
 
-/// The body's parts a draw may hide: the shoulder pads and the quiver.
-pub const EXTRA: [&str; 3] = [
-    "left_arm/shoulderPad_right",
-    "right_arm/shoulderPad_left",
-    "body/quiver",
-];
+/// The body's parts a draw may hide: the shoulder pads, the quiver and the hat.
+pub const EXTRA: [&str; 4] = [model::PADS[0], model::PADS[1], model::QUIVER, model::HAT];
 
-/// The parts of [`EXTRA`] hidden in a draw with `pads` and `quiver` as [`extras`] says.
-fn hidden(pads: bool, quiver: bool) -> Vec<&'static str> {
-    let mut out = Vec::new();
-    if !pads {
-        out.extend(&EXTRA[..2]);
+/// A copy of `tree` with the parts at `hidden` not shown (the draw with `model_part`, when the game keeps no model).
+fn with_hidden(tree: &ModelPart, hidden: &[&str]) -> ModelPart {
+    let mut copy = tree.clone();
+    for path in hidden {
+        let mut part = Some(&mut copy);
+        for name in path.split('/') {
+            part = part.and_then(|p| p.get_child_mut(name));
+        }
+        if let Some(part) = part {
+            part.visible = false;
+        }
     }
-    if !quiver {
-        out.push(EXTRA[2]);
-    }
-    out
-}
-
-/// Which extra parts show (`GuardRenderer`): the shoulder pads without a chestplate, the quiver with a bow or a
-/// crossbow in the main hand.
-fn extras(w: &Worn) -> (bool, bool) {
-    let id = w.main.as_ref().and_then(worn::item_id);
-    let quiver = matches!(id.as_deref(), Some("minecraft:bow" | "minecraft:crossbow"));
-    (w.armour[1].is_none(), quiver)
+    copy
 }
 
 /// `ModelPart.translateAndRotate`: into an arm's frame.
@@ -134,20 +125,17 @@ impl EntityRenderLayer for GuardLayer {
             main_item: g.main.is_some(),
             off_item: g.off.is_some(),
         });
-        let (pads, quiver) = extras(&g.look.worn);
         d.model_frame();
         d.translate([0.0, FEET, 0.0]);
         d.scale([SCALE; 3]);
         d.translate([0.0, -FEET, 0.0]);
         let tint = body_tint(living.has_red_overlay);
-        let sprite = variant_sprite(&g.look.variant);
+        let passes: Vec<Pass> = passes::passes(&g.look, g.near);
         if let Some(h) = kept::handles() {
-            d.kept_model(
-                h.body.model,
-                &h.body.parts.overrides(&poses, &hidden(pads, quiver)),
-                &sprite,
-                tint,
-            );
+            for p in &passes {
+                let parts = h.body.parts.overrides(&poses, &p.hidden);
+                d.kept_model(h.body.model, &parts, &p.sprite, tint);
+            }
             armour::draw_kept(&h.armour, &poses, &g.look.worn, d);
         } else {
             let mut models = MODELS.lock().unwrap_or_else(|p| p.into_inner());
@@ -155,9 +143,10 @@ impl EntityRenderLayer for GuardLayer {
                 body: model::bake(),
                 armour: armour::bake(),
             });
-            let body = &mut m.body[usize::from(pads) * 2 + usize::from(quiver)];
-            apply(body, &poses);
-            d.model_part(body, &sprite, tint);
+            apply(&mut m.body, &poses);
+            for p in &passes {
+                d.model_part(&with_hidden(&m.body, &p.hidden), &p.sprite, tint);
+            }
             armour::draw(&mut m.armour, &poses, &g.look.worn, d);
         }
         let seed = entity.id as i32;
@@ -191,24 +180,12 @@ mod tests {
     }
 
     #[test]
-    fn a_draw_hides_the_pads_and_the_quiver_it_does_not_show() {
-        assert_eq!(hidden(true, true), Vec::<&str>::new());
-        assert_eq!(hidden(false, true), EXTRA[..2]);
-        assert_eq!(hidden(true, false), ["body/quiver"]);
-        assert_eq!(hidden(false, false), EXTRA);
-    }
-
-    #[test]
-    fn pads_show_without_a_chestplate_and_the_quiver_with_a_bow() {
-        let mut w = Worn::default();
-        assert_eq!(extras(&w), (true, false));
-        w.armour[1] = Some(worn::Armour::default());
-        let mut held = mod_api::Compound::new();
-        held.insert("id".into(), mod_api::Tag::String("minecraft:crossbow".into()));
-        w.main = Some(held.clone());
-        assert_eq!(extras(&w), (false, true));
-        held.insert("id".into(), mod_api::Tag::String("minecraft:iron_sword".into()));
-        w.main = Some(held);
-        assert_eq!(extras(&w), (false, false));
+    fn a_part_hidden_by_path_draws_nothing_and_the_tree_keeps_it() {
+        let tree = model::bake();
+        let copy = with_hidden(&tree, &[model::HAT, model::QUIVER, "nope/none"]);
+        assert!(!copy.get_child("head").unwrap().get_child("hat").unwrap().visible);
+        assert!(!copy.get_child("body").unwrap().get_child("quiver").unwrap().visible);
+        assert!(copy.get_child("body").unwrap().visible);
+        assert!(tree.get_child("head").unwrap().get_child("hat").unwrap().visible);
     }
 }

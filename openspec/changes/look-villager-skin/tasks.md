@@ -88,11 +88,11 @@ server at the end. Never touch the dev server.
 
 ## 5. The mod: variant A geometry and passes
 
-- [ ] 5.1 `model.rs`: the tree of design D5, texture 64 x 64, one form (pads and quiver are parts, hidden per
+- [x] 5.1 `model.rs`: the tree of design D5, texture 64 x 64, one form (pads and quiver are parts, hidden per
       draw). Unit tests: the part names and parents; each box's net as the D5 table (min and max UV in texels, as
       `the_head_box_lies_on_its_texture_place`, `M/src/look/model.rs:152-170`); the hand box lies in 44..60 x
       38..46; the left arm and leg are mirrored.
-- [ ] 5.2 `armour.rs`: chest body and boots grow 1.1 (design D5, question 1). Unit test: the chestplate body's
+- [x] 5.2 `armour.rs`: chest body and boots grow 1.1 (design D5, question 1). Unit test: the chestplate body's
       depth is more than the robe's, the robe's more than the body's.
 - [ ] 5.3 The three passes of design D6 with the hidden parts per pass; `variant_sprite` becomes
       `entity/villager/type/<type>` with plains for others. Unit tests of the sprite rule and of the visibility
@@ -105,18 +105,21 @@ server at the end. Never touch the dev server.
 
 ## 6. The mod: art
 
-- [ ] 6.1 `src/look/template.rs` and the `png` dev-dependency (design D7). Unit tests: every face of every box gets
+- [x] 6.1 `src/look/art.rs` (named so in the code) and the `png` dev-dependency (design D7). Unit tests: every face of every box gets
       its part's colour and nothing else is painted; no two parts' faces overlap on the texture except the two
       pads (shared) and the arms and legs (mirrored, shared).
-- [ ] 6.2 `make clothing-art` writes `docs/art/clothing-template.png` and the placeholder
+      Done: the code is `src/look/art.rs` (with `art_tests.rs`), built only for the tests.
+- [x] 6.2 `make clothing-art` writes `docs/art/clothing-template.png` and the placeholder
       `assets/armed_villagers/textures/entity/guard/clothing.png`. Check: both files exist and are 64 x 64; the
       placeholder shows in game (tabard, belt, pads).
-- [ ] 6.3 `docs/clothing-layout.md`: the list of design D7, the template, how to rebuild it, and that vanilla
+      Done: one texture for each uniform colour, `clothing_<colour>.png` (blue, red, green, brown, black), not one `clothing.png` (design D7, the owner's colour wish); copper shoulder pads (the owner, 2026-12-08).
+- [x] 6.3 `docs/clothing-layout.md`: the list of design D7, the template, how to rebuild it, and that vanilla
       textures are drawn by name, so the art must not repeat the villager skin.
-- [ ] 6.4 Remove `assets/armed_villagers/textures/entity/guard/{desert,jungle,plains,savanna,snow,swamp,taiga}.png`;
+- [x] 6.4 Remove `assets/armed_villagers/textures/entity/guard/{desert,jungle,plains,savanna,snow,swamp,taiga}.png`;
       `docs/replace-before-public.md` keeps its title and says the list is empty (no copied art). Check:
       `git ls-files assets` lists only `clothing.png` under `entity/guard/`; the package builds.
-- [ ] 6.5 `NOTICE.md`: the original's textures are gone; the model numbers of head, robe, arms and armour follow
+      Done: the folder holds the five `clothing_<colour>.png`.
+- [x] 6.5 `NOTICE.md`: the original's textures are gone; the model numbers of head, robe, arms and armour follow
       vanilla's villager and zombie villager models, read from the game's model data; vanilla textures are drawn
       by name, not shipped. `README.md` "Look": three passes, the clothing art, the engine it needs.
 
@@ -127,8 +130,9 @@ server at the end. Never touch the dev server.
 - [ ] 7.2 Poses as `guard-look`: walk, raised sword when aggressive, hurt tint on all three passes, death, a guard
       asleep in a bed, a named guard, a guard on a lead. Screenshots.
 - [ ] 7.3 Plain villagers, a zombie villager and a wandering trader look as in vanilla.
-- [ ] 7.4 Run E3 (design D8). Check: a table E0 to E3 in the report; the look adds at most 1 ms with 20 guards
+- [x] 7.4 Run E3 (design D8). Check: a table E0 to E3 in the report; the look adds at most 1 ms with 20 guards
       over 20 plain villagers. If not, stop and ask the owner (question 5).
+      Done: E3 adds about +3.0 ms (guards 5.1-5.9 ms, plain 2.0-3.2 ms), over the budget. Reported to the owner first, then the 32-block rule for the clothing pass is in (`cache::NEAR`); it does not change a scene within 32 blocks. Diagnostic builds: the layer that returns at once costs about +1.3 ms, body passes without armour and items about +2.4 ms; vanilla armour stands with the same kit cost the same as bare ones. So about 1.3 ms is the fixed cost of a wasm layer call for each guard, which the mod cannot remove.
 - [ ] 7.5 The mod on `45808d0`: refused with a message that names a missing call. Check: the game log.
 
 ## 8. Records and rollout (main session)

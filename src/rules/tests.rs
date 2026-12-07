@@ -1,5 +1,18 @@
 use super::*;
 
+#[test]
+fn a_village_keeps_its_uniform_and_villages_differ() {
+    let colours: Vec<String> = ["blue", "red", "green", "brown", "black"].map(String::from).into();
+    let a = uniform(Some([120, 64, -300]), &colours);
+    assert_eq!(uniform(Some([120, 64, -300]), &colours), a);
+    let seen: std::collections::HashSet<String> = (0..40)
+        .map(|i| uniform(Some([i * 97, 64, i * -53]), &colours))
+        .collect();
+    assert!(seen.len() >= 4, "{seen:?}");
+    assert_eq!(uniform(None, &colours), "blue");
+    assert_eq!(uniform(Some([1, 2, 3]), &colours[1..2]), "red");
+}
+
 fn v(id: u32, key: Option<[i32; 3]>, pos: [f64; 3]) -> Villager {
     Villager { id, key, pos }
 }

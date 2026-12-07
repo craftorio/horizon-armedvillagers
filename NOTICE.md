@@ -10,15 +10,16 @@ are a separate mod), and the guard look below.
 
 ## The guard look
 
-The look of a guard (`src/look/`, OpenSpec change `guard-look`) comes from seymourimadeit's Guard Villagers
-(https://github.com/seymourimadeit/guardvillagers, branch `26.1.0`, commit `9074a04`), MIT License, Copyright (c)
-2024-2026 seymourimadeit:
+The look of a guard (`src/look/`, OpenSpec changes `guard-look` and `look-villager-skin`):
 
-- the model geometry of `GuardModel.java` and `GuardArmorModel.java`, rebuilt with the mod API's builders
-  (`src/look/model.rs`, `src/look/armour.rs`);
-- the raised weapon of an aggressive guard, the shoulder pads, the quiver and the biome layer of
-  `GuardRenderer.java` (`src/look/pose.rs`, `src/look/draw.rs`).
-
-The textures `assets/armed_villagers/textures/entity/guard/*.png` are copied from the same mod (its base texture
-with each biome layer merged in). They are All Rights
-Reserved, used privately with the owner's leave until we redraw them; `docs/replace-before-public.md` lists them.
+- The model's head, robe, arms and legs follow the numbers of vanilla's villager and zombie villager models, read
+  from the game's model data (`src/look/model.rs`), so the vanilla villager textures fit it. The armour model and
+  the raised weapon, the shoulder pads and the quiver come from seymourimadeit's Guard Villagers
+  (https://github.com/seymourimadeit/guardvillagers, branch `26.1.0`, commit `9074a04`), MIT License, Copyright (c)
+  2024-2026 seymourimadeit: `GuardArmorModel.java`, `GuardModel.java` and `GuardRenderer.java`, rebuilt with the
+  mod API's builders (`src/look/armour.rs`, `src/look/model.rs`, `src/look/pose.rs`, `src/look/draw.rs`).
+- The vanilla villager skin and type layers are drawn by name and not shipped.
+- The clothing textures `assets/armed_villagers/textures/entity/guard/clothing_<colour>.png` and
+  `docs/art/clothing-template.png` are ours, made by our code from the model (`src/look/art.rs`). Their style
+  follows a tunic reference picture the owner chose; no pixel of it, of vanilla or of the original mod is in them.
+  The original's textures are gone (`docs/replace-before-public.md`).

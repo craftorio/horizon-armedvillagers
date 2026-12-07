@@ -20,6 +20,8 @@ pub struct GuardLook {
     pub swings: u32,
     /// What it wears and holds.
     pub worn: Worn,
+    /// Its village's uniform colour (`look::passes::UNIFORMS`).
+    pub uniform: String,
 }
 
 /// The villager type `minecraft:plains` as `plains`; a type of another namespace stays whole.
@@ -35,6 +37,7 @@ pub fn encode(l: &GuardLook) -> Compound {
     c.insert("Variant".into(), Tag::String(l.variant.as_str().into()));
     c.insert("Aggressive".into(), Tag::Byte(i8::from(l.aggressive)));
     c.insert("Swings".into(), Tag::Int(l.swings as i32));
+    c.insert("Uniform".into(), Tag::String(l.uniform.as_str().into()));
     worn::encode(&l.worn, &mut c);
     c
 }
@@ -50,11 +53,16 @@ pub fn decode(c: &Compound) -> GuardLook {
         Some(Tag::Int(n)) => *n as u32,
         _ => 0,
     };
+    let uniform = match c.get(&"Uniform".into()) {
+        Some(Tag::String(s)) => s.to_string_lossy(),
+        _ => String::new(),
+    };
     GuardLook {
         variant,
         aggressive,
         swings,
         worn: worn::decode(c),
+        uniform,
     }
 }
 
@@ -103,8 +111,12 @@ pub fn clear_hits() {
     }
 }
 
-/// Marks guard `e` with its type and aggression, and counts the hits it landed. Writes only on a change.
-pub fn update(host: &mut dyn ServerHost, e: EntityRef) {
+/// Marks guard `e` with its type, its village's uniform from `uniforms`, and its aggression, and counts the hits it
+/// landed. Writes only on a change.
+pub fn update(host: &mut dyn ServerHost, e: EntityRef, uniforms: &[String]) {
+    let key = e
+        .tags(&*host)
+        .and_then(|tags| crate::rules::remembered_from_tags(tags.iter().map(String::as_str)));
     let variant = host
         .merchant(e)
         .and_then(|m| m.villager_type(&*host))
@@ -119,6 +131,7 @@ pub fn update(host: &mut dyn ServerHost, e: EntityRef) {
         aggressive,
         swings,
         worn: worn::read(host, e),
+        uniform: crate::rules::uniform(key, uniforms),
     };
     if let Some(value) = change(old.as_ref(), new) {
         let _ = LOOK.set(host, holder, value);
@@ -135,6 +148,7 @@ mod tests {
             aggressive,
             swings,
             worn: Worn::default(),
+            uniform: "red".to_owned(),
         }
     }
 
@@ -148,7 +162,9 @@ mod tests {
     fn a_missing_field_reads_as_its_default() {
         let mut c = Compound::new();
         c.insert("Variant".into(), Tag::String("desert".into()));
-        assert_eq!(decode(&c), look("desert", false, 0));
+        let mut want = look("desert", false, 0);
+        want.uniform = String::new();
+        assert_eq!(decode(&c), want);
         assert_eq!(decode(&Compound::new()), GuardLook::default());
     }
 

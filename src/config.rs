@@ -24,6 +24,8 @@ pub struct Settings {
     pub alert_range: f64,
     pub wake_radius: f64,
     pub hostile_species: Vec<String>,
+    /// The uniform colours a village may take (`look::passes::UNIFORMS` names).
+    pub uniforms: Vec<String>,
     pub care: CareParams,
 }
 
@@ -53,23 +55,41 @@ fn count(file: &Table, defaults: &Table, section: &str, key: &str, min: u32, max
     Ok(n as u32)
 }
 
+/// A list of text values.
+fn texts(file: &Table, defaults: &Table, section: &str, key: &str) -> Result<Vec<String>, String> {
+    match value(file, defaults, section, key)? {
+        toml::Value::Array(list) => list
+            .iter()
+            .map(|v| {
+                v.as_str()
+                    .map(str::to_owned)
+                    .ok_or_else(|| format!("[{section}] {key}: {v} is not text"))
+            })
+            .collect(),
+        _ => Err(format!("[{section}] {key} must be a list")),
+    }
+}
+
+/// The uniform colours of the file: at least one, each a colour we have a texture for.
+fn uniforms(file: &Table, defaults: &Table) -> Result<Vec<String>, String> {
+    let list = texts(file, defaults, "look", "uniforms")?;
+    let known = crate::look::UNIFORM_NAMES;
+    if let Some(bad) = list.iter().find(|c| !known.contains(&c.as_str())) {
+        return Err(format!("[look] uniforms: {bad} is not one of {}", known.join(", ")));
+    }
+    if list.is_empty() {
+        return Err("[look] uniforms must name at least one colour".to_owned());
+    }
+    Ok(list)
+}
+
 impl Settings {
     /// The settings of `text`, a TOML file as [`DEFAULT`]: a key it lacks keeps its default.
     pub fn parse(text: &str) -> Result<Self, String> {
         let file: Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
         let defaults: Table = DEFAULT.parse().expect("the default config parses");
         let (f, d) = (&file, &defaults);
-        let species = match value(f, d, "enemies", "hostile_species")? {
-            toml::Value::Array(list) => list
-                .iter()
-                .map(|id| {
-                    id.as_str()
-                        .map(str::to_owned)
-                        .ok_or_else(|| format!("[enemies] hostile_species: {id} is not text"))
-                })
-                .collect::<Result<Vec<_>, _>>()?,
-            _ => return Err("[enemies] hostile_species must be a list of ids".to_owned()),
-        };
+        let species = texts(f, d, "enemies", "hostile_species")?;
         let seconds = |key: &str, max: u32| count(f, d, "healing", key, 1, max).map(|s| s * 20);
         Ok(Settings {
             params: Params {
@@ -83,6 +103,7 @@ impl Settings {
             alert_range: number(f, d, "alert", "range", 0.0, 128.0)?,
             wake_radius: number(f, d, "sleep", "wake_radius", 0.0, 128.0)?,
             hostile_species: species,
+            uniforms: uniforms(f, d)?,
             care: CareParams {
                 interval: seconds("interval_seconds", 600)?,
                 cleric_range: number(f, d, "healing", "cleric_range", 0.0, 64.0)?,

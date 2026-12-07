@@ -170,7 +170,7 @@ grow 1.1. Head, arms and leggings stay. Pads show without a chestplate, as now.
 |---|---|---|
 | 1 | `entity/villager/villager` | pads and quiver hidden |
 | 2 | `entity/villager/type/<type>`, plains for a type vanilla has none for (the seven names, `HC/mobs/render.rs:1026-1034`) | pads and quiver hidden |
-| 3 | `armed_villagers:entity/guard/clothing` | `hat` hidden; pads shown without a chestplate; quiver shown with a bow or crossbow |
+| 3 | `armed_villagers:entity/guard/clothing_<colour>` | `hat` hidden; pads shown without a chestplate; quiver shown with a bow or crossbow |
 
 The hurt tint goes on all three. Each pass is one `kept_model` call with the same pose list plus the visibility.
 Sprite names as the engine names vanilla's (no namespace, `HC/mobs/render.rs:1027`).
@@ -181,7 +181,15 @@ models instead of one).
 
 ## D7. The clothing texture
 
-64 x 64, `assets/armed_villagers/textures/entity/guard/clothing.png`, the same layout as D5. For the artist
+Change in the code (coder, 2026-12-08, the owner's extra wish): several colours, one for each village (a uniform).
+Each colour is its own texture, `clothing_<colour>.png`, made by the same script, not one texture tinted: a tinted
+pass would tint the iron pads, the belt and the buckle too, so it would need a fourth pass, while a texture each
+costs nothing at draw time. The colours are blue, red, green, brown and black (`passes::UNIFORMS`); the server
+config `[look] uniforms` lists the ones in use; a village takes one from a hash of its remembered place
+(`rules::uniform`), and the guard's mark carries it to the client (`Uniform`). The template and art code is
+`M/src/look/art.rs` (not `template.rs`), built for the tests only.
+
+64 x 64, `assets/armed_villagers/textures/entity/guard/clothing_<colour>.png`, the same layout as D5. For the artist
 (`M/docs/clothing-layout.md`, written by the coder from this list):
 
 - The robe (`jacket`, 0..28 x 38..64) is the outermost box of the body: the tunic, the belt and a cloak go there.

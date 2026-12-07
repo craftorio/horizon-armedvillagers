@@ -5,7 +5,7 @@
 The guard model SHALL be laid out on the vanilla villager's 64 x 64 texture layout and drawn in three passes, in
 this order: the vanilla texture `entity/villager/villager`; the vanilla type layer `entity/villager/type/<type>`
 of the guard's villager type (plains, desert, jungle, savanna, snow, swamp, taiga); and our clothing layer
-`armed_villagers:entity/guard/clothing`. A type with no vanilla texture SHALL use the plains type layer. Vanilla
+`armed_villagers:entity/guard/clothing_<colour>` in the uniform colour of the guard's village. A type with no vanilla texture SHALL use the plains type layer. Vanilla
 textures SHALL be referenced by name and never copied into the mod. A later pass SHALL show over an earlier one
 where its texels are opaque, with no flicker.
 
@@ -13,6 +13,13 @@ where its texels are opaque, with no flicker.
 
 - **WHEN** a guard's villager type is `minecraft:desert`
 - **THEN** it shows the vanilla villager skin, the desert robe and hood, and our clothing over them
+
+#### Scenario: A village's uniform
+
+- **WHEN** a village has several guards
+- **THEN** they all wear clothing of one colour from the config's `[look] uniforms` (blue, red, green, brown,
+  black by default), chosen from the village's place, so it stays the same across restarts; other villages may
+  wear other colours
 
 #### Scenario: A villager type of another mod
 
@@ -79,7 +86,7 @@ description and a template generated from the model, so an artist can draw it.
 #### Scenario: The assets hold only our art
 
 - **WHEN** the package is built
-- **THEN** `assets/armed_villagers/textures/entity/guard/` holds only `clothing.png`, and
+- **THEN** `assets/armed_villagers/textures/entity/guard/` holds only `clothing_<colour>.png`, one for each colour, and
   `docs/replace-before-public.md` lists nothing
 
 #### Scenario: The template matches the model

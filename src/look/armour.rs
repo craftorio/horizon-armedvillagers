@@ -1,5 +1,6 @@
 //! The guard's armour (design D5): the original's armour mesh (`GuardArmorModel`: a humanoid with its head box at
-//! y -10, so it fits the guard's taller villager head), 0.5 texels larger for the leggings and 1.0 for the rest, on
+//! y -10, so it fits the guard's taller villager head), 0.5 texels larger for the leggings, 1.1 for the chestplate's
+//! body and the boots (vanilla's zombie villager numbers, over the robe) and 1.0 for the rest, on
 //! the 64 x 32 armour textures. One small tree for each slot, with only the parts that slot shows, so a frame sends
 //! no part it does not draw (design D8).
 
@@ -22,6 +23,15 @@ pub const PARTS: [&[&str]; 4] = [
 
 /// How far each slot's boxes grow: the leggings are the inner layer.
 const GROW: [f32; 4] = [1.0, 1.0, 0.5, 1.0];
+
+/// How far part `name` of slot `i` grows. As vanilla's zombie villager armour: the chestplate's body and the boots
+/// grow 1.1, so they lie over the villager body's robe (6 deep, grown 0.05) and do not flicker against it.
+fn grow(i: usize, name: &str) -> f32 {
+    match (i, name) {
+        (1, "body") | (3, _) => 1.1,
+        _ => GROW[i],
+    }
+}
 
 fn add(mesh: &mut MeshDefinition, name: &str, grow: CubeDeformation) {
     let root = mesh.root();
@@ -86,7 +96,7 @@ fn add(mesh: &mut MeshDefinition, name: &str, grow: CubeDeformation) {
 pub fn layer(i: usize) -> LayerDefinition {
     let mut mesh = MeshDefinition::new();
     for name in PARTS[i] {
-        add(&mut mesh, name, CubeDeformation::new(GROW[i]));
+        add(&mut mesh, name, CubeDeformation::new(grow(i, name)));
     }
     LayerDefinition::create(mesh, 64, 32)
 }
@@ -150,6 +160,20 @@ mod tests {
         assert_eq!(names(&trees[1]), ["body", "right_arm", "left_arm"]);
         assert_eq!(names(&trees[2]), ["body", "right_leg", "left_leg"]);
         assert_eq!(names(&trees[3]), ["right_leg", "left_leg"]);
+    }
+
+    /// The chestplate's body lies over the robe, the robe over the villager body (design D5).
+    #[test]
+    fn the_chestplate_is_deeper_than_the_robe() {
+        let depth = |p: &ModelPart| {
+            let zs = p.polygons.iter().flat_map(|f| f.vertices.iter().map(|v| v.pos[2]));
+            zs.fold(f32::MIN, f32::max)
+        };
+        let guard = super::super::model::bake();
+        let body = guard.get_child("body").unwrap();
+        let robe = depth(body.get_child("jacket").unwrap());
+        let chest = depth(bake()[1].get_child("body").unwrap());
+        assert!(chest > robe && robe > depth(body), "{chest} {robe}");
     }
 
     #[test]
