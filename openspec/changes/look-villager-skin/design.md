@@ -1,0 +1,219 @@
+# Design: look variant A and kept models
+
+Short names as in `proposal.md` (`H/`, `HC/`, `HV/`, `HD/`, `M/`, `L/`, `VR/`). Every claim about Horizon was read
+at `45808d0`.
+
+## Context
+
+- Today the guard layer bakes the body (four forms) and four armour trees once in the guest
+  (`M/src/look/draw.rs:30-36,117-121`), sets the poses by name (`draw.rs:44-52`) and calls `model_part` for the
+  body and each armour layer (`draw.rs:130`, `M/src/look/armour.rs:99-115`).
+- `model_part` takes the tree (`HV/host/draw.rs:586`); on the game side it looks up the sprite in the atlas and
+  walks the tree (`HC/game/host/draw.rs:455-458`, `HC/game/modding/native_block_entity_draw.rs:1437-1451`,
+  `1530-1560`). On wasm the tree crosses as JSON: `ModelPart` has a hand-written JSON `Wire`
+  (`HV/client/model_layers.rs:552-553,768-777`).
+- The sprite is looked up by name on each draw, and the tree's UVs are 0..1 of its own texture: a tree does not
+  depend on the loaded resources.
+
+## H1 options
+
+| Option | What a frame sends | Works at run time | Proven on wasm |
+|---|---|---|---|
+| A. Draw a layer registered at start by id (`register_layer_definitions`) with poses | id + poses | no: the table is fixed once at start (`HC/mobs/model_layers.rs:33-55`, a `OnceLock`) and baked per call (`native_block_entity_draw.rs:1462-1465`) | the hook was never run on wasm |
+| B. **Keep a tree at run time, draw by handle with poses** | handle + poses | yes | needs this change |
+| C. No engine change: draw each box with `cube` calls from the guest | 6 faces a box, about 13 boxes, 3 passes | yes | yes, but about 40 calls a guard a pass |
+
+**Choice: B.** It follows a pattern the engine already has: dynamic textures are made at run time by the calling
+mod, named in its namespace, counted in its budget and kept through resource reloads
+(`HC/game/modding/native_dynamic_textures.rs:1-8,15-25`, `HD/how-to/client/dynamic-textures.md`). A mod can keep
+a tree it built, one from `bake_layer`, or one from its own registered layer. A stays a possible later addition.
+
+## D1. The calls (vocab)
+
+In `HV/host/draw.rs`, `DrawClientHost` (`:6`), beside `bake_layer` (`:23`), both "Side: client",
+`#[access(WorldOnly)]` as `create_dynamic_texture` (`HV/host/client_render.rs:85`):
+
+```rust
+fn keep_model(&mut self, id: &Identifier, part: &ModelPart) -> Result<KeptModel, KeptModelError>;
+fn free_model(&mut self, id: &Identifier) -> Result<(), KeptModelError>;
+```
+
+In `BlockEntityDrawContext` (`HV/host/draw.rs:329`), beside `model_part` (`:586`):
+
+```rust
+fn kept_model(&mut self, model: KeptModel, parts: &[PartOverride], sprite: &str, tint: u32) -> bool;
+```
+
+New `Wire` types in a new file `HV/client/kept_models.rs` (exported as `model_layers` types are), each
+`#[non_exhaustive]` with a constructor:
+
+```rust
+pub struct KeptModel { pub handle: u32, pub parts: u32 }            // parts: how many the tree has
+pub struct PartOverride { pub index: u32, pub pose: PartPose, pub visible: bool }
+pub enum KeptModelError { NotOwned, TooManyParts, TooManyPolygons, NotFinite, OverBudget, Unknown }
+pub const KEPT_MODEL_MAX_PARTS: u32 = 256;
+pub const KEPT_MODEL_MAX_POLYGONS: u32 = 8192;       // one tree
+pub const KEPT_MODEL_MOD_MODELS: u32 = 256;          // one mod
+pub const KEPT_MODEL_MOD_POLYGONS: u32 = 65_536;     // one mod, all trees
+```
+
+And a pure helper on `ModelPart` (`HV/client/model_layers.rs`, no host call): `part_index(&self, path: &str) ->
+Option<u32>` with `path` like `head/hat`; the root is 0, then each part in depth-first order of `children()`
+(`model_layers.rs:626`). The game flattens a kept tree with the same function, so the guest and the game agree.
+
+Meaning, written in the doc comments:
+
+- `keep_model`: the game keeps a copy of `part` (its pose at that moment, `visible`, `skip_draw`, polygons and
+  children) under `id`, owned by the calling mod. The same id again replaces the tree and answers the same handle.
+  A handle is never reused in a session; after `free_model` it draws nothing.
+- `kept_model`: draws as `model_part` would draw a copy of the kept tree in which each listed part has `pose` (as
+  `load_pose`, `model_layers.rs:656`) and `visible`. The kept tree does not change. Unlisted parts draw as kept.
+  If an index is listed twice, the last one wins. `set_glint`, `set_light` and `model_frame` act on it as they do
+  on `model_part`.
+- Refusals: `keep_model`: `NotOwned` for an id outside the mod's namespaces or in `minecraft`, `TooManyParts`,
+  `TooManyPolygons`, `NotFinite` for a number that is not finite, `OverBudget` past a mod limit; nothing is kept.
+  `free_model`: `NotOwned`, `Unknown`. `kept_model` answers false and draws nothing for an unknown or freed
+  handle, an unknown sprite, an index not below `parts`, more than `KEPT_MODEL_MAX_PARTS` overrides, or a pose
+  number that is not finite.
+
+Cost of a body draw over wasm: 7 overrides of about 41 bytes, a sprite name, a handle: about 330 bytes, against
+about 14 KB of JSON today.
+
+## D2. Where it lives (game)
+
+- A field `kept_models: KeptModels` on `Game`, beside `dynamic_textures` (`HC/game.rs:1581-1583`), in a new module
+  `HC/game/modding/kept_models.rs` (the store, pure, unit tested) and `native_kept_models.rs` (the three `Game`
+  methods the generated forwarders call, as `bake_layer` is called, `native_block_entity_draw.rs:1462`).
+- Owner: `mod_api::content::crash::current_native_mod()`, as dynamic textures do
+  (`native_dynamic_textures.rs:22`); the hook dispatcher marks each listening mod (`HV/runtime.rs:290-303`). No
+  owner (a call outside any mod's hook): `NotOwned`. Namespaces: the mod id and its manifest `namespaces`, the
+  same check as dynamic textures.
+- Kept form: a flat list of parts (parent index, kept pose, `visible`, `skip_draw`) and their polygons with
+  positions already divided by 16. Memory at the limits: about 5 MB a mod.
+- Lifetime: until `free_model` or the game's end. A resource reload, a new renderer, leaving and joining worlds do
+  not touch it (it holds no sprite and no GPU data). A disabled wasm mod's models stay until the game ends (they
+  are small and nobody draws them).
+- Draw: `&Game` is enough (`HC/game/host/draw.rs:318-321`): the store is read only while drawing.
+
+## D3. One render path
+
+`draw_model_part` (`native_block_entity_draw.rs:1530-1548`) and `part_transform` (`:1551`) stay as they are, so
+`model_part`'s output stays bit for bit. The kept draw is a new function beside them that walks the flat list with
+a matrix stack, takes each part's pose from the override table or the kept pose, applies the same
+`part_transform` steps, and emits the same `draw.quad` per polygon; then `draw.glint_from(start)` as
+`native_draw_model_part` does (`:1448-1449`). A unit test draws one tree both ways (no overrides, and with
+overrides against a tree posed with `load_pose`) and compares the vertices exactly, with the hand-worked test
+of `:2969-3030` as the model.
+
+## D4. Proof, tests, docs, upstream
+
+- **Old calls unchanged.** As `archers` design D2: `cargo run -q -p horizon-mod-api --example wire_layouts` before
+  and after (`H/crates/horizon-mod-api/examples/wire_layouts.rs:1-6`). The diff may show only `count` + 3 and three
+  new keys (`keep_model`, `free_model`, `kept_model`); `core` and every other key the same. Also
+  `tools/ci/surface_report.py` if it runs locally.
+- **Generated code.** The host forwarders and the wasm glue are generated (`HV/exports/generated_host.rs`,
+  `H/crates/horizon-mod-api-gen/src/wire/mod.rs:23-33`); the coder runs the generator as `H/AGENTS.md` says and
+  `tools/ci/check_api_boundary.py`.
+- **Tests.** Store unit tests (owner, replace keeps handle, free, limits, non-finite); `part_index` tests; the
+  same-vertices test (D3); a wire loopback test (`H/crates/horizon-mod-wasm/wire-loopback/tests/wire_loopback/`,
+  beside `entity_layers.rs`) that keeps a tree and draws it with overrides over the wasm boundary; a daily test
+  (`#[ignore = "daily"]`, as `a_registered_layer_bakes_and_draws_before_and_after_a_reload`,
+  `native_block_entity_draw.rs:3034-3035`): a kept tree draws the same before and after a resource reload. Its
+  row goes in a new focused file `tools/ci/ignored-tests/daily-horizon-client-kept-models.txt` (`H/AGENTS.md:71-73`).
+- **Docs.** The doc comments; the "Entity model layers" notes (`HV/hooks/register_layer_definitions.rs:11-37`)
+  get a paragraph; `HD/how-to/client/model-drawing.md` a section "Models the game keeps" (when to use it, the
+  example of a layer that keeps its tree in `client_tick_post` and draws by handle, limits, lifetime, the import
+  refusal on older engines); `HD/how-to/client/entity-layers.md` a pointer.
+- **Upstream.** One commit on our fork. For the merge request the main session re-applies it on
+  `gitlab/main` (the fork base differs by 52 commits, `L/docs/horizon-fork.md:16-18`), runs the same checks there,
+  and opens a draft merge request from `gitlab-craftorio` with our numbers (open question 6).
+
+## D5. The model: the guard's shape on the villager's UV layout
+
+Facts from vanilla's models in `VR/entity-models.json` (`minecraft:villager#main`,
+`minecraft:zombie_villager#main` and its armour layers) and the texels of `VR/assets/minecraft/textures/entity/
+villager/`. Texture 64 x 64. "Net" is the box's area on the texture, from its texture origin.
+
+| Part (parent) | Box: origin, size, grow | Texture origin | Net | From |
+|---|---|---|---|---|
+| `head` (root, pose 0, 1, 0) | -4, -11, -4; 8 x 10 x 8 | 0, 0 | 0..32 x 0..18 | villager head; the guard's pivot (`M/src/look/model.rs:26-33`) |
+| `nose` (head, pose 0, -3, 0) | -1, -1, -6; 2 x 4 x 2 | 24, 0 | 24..32 x 0..6 | villager nose, same place |
+| `hat` (head) | -4, -11, -4; 8 x 10 x 8, grow 0.51 | 32, 0 | 32..64 x 0..18 | villager hat (the type hoods: snow, desert, swamp, savanna, taiga have texels here) |
+| `body` (root) | -4, 0, -3; 8 x 12 x 6 | 16, 20 | 16..44 x 20..38 | villager body: 6 deep, not the guard's 4 |
+| `jacket` (body) | -4, 0, -3; 8 x 20 x 6, grow 0.05 | 0, 38 | 0..28 x 38..64 | villager robe; grow as the zombie villager (question 2) |
+| `right_arm` (root, pose -5, 2, 0) | sleeve -3, -2, -2; 4 x 8 x 4; hand -3, 6, -2; 4 x 4 x 4 | sleeve 44, 22; hand 44, 38 | 44..60 x 22..34; 44..60 x 38..46 | villager sleeve; hand from the crossed-arms bar |
+| `left_arm` (root, pose 5, 2, 0) | sleeve -1, -2, -2; hand -1, 6, -2; mirrored | as right | as right | mirrored as vanilla's left arm |
+| `right_leg` (root, pose -1.9, 12, 0) | -2, 0, -2; 4 x 12 x 4 | 0, 22 | 0..16 x 22..38 | villager leg |
+| `left_leg` (root, pose 1.9, 12, 0) | same, mirrored | 0, 22 | same | villager leg |
+| `shoulderPad_right` (left_arm), `shoulderPad_left` (right_arm) | as now (`model.rs:86-104`) | 28, 46 | 28..50 x 46..55 | the guard's pads, new place |
+| `quiver` (body) | as now (`model.rs:51-60`) | 32, 0 | 32..52 x 0..15 | the guard's quiver, in the hat's area (question 3) |
+
+Why the arm is two boxes: a 4 x 12 x 4 arm from (44, 22), as the zombie villager has it, reads rows 34..38, and the
+villager texture is clear there (0 of 64 texels opaque; in the type layers 0, jungle 2), so the hand would be a
+hole. The bar of the crossed arms (40, 38) is opaque where the hand box reads (all 96 texels of its faces, base
+and all seven types). Both boxes go in one `CubeListBuilder` with two `tex_offs` (`model_layers.rs:188-210`).
+
+Left out: vanilla's `hat_rim` (16 x 16 x 1 at 30, 47): no texel there in the base or any type layer; only
+profession layers use it.
+
+**Armour** stays as `M/src/look/armour.rs` with two numbers from vanilla's zombie villager armour layers
+(question 1): the chestplate's `body` grows 1.1 (z ±3.1, over the body's ±3 and the robe's ±3.05), the boots
+grow 1.1. Head, arms and leggings stay. Pads show without a chestplate, as now.
+
+## D6. Three passes
+
+| Pass | Sprite | Overrides beyond the pose |
+|---|---|---|
+| 1 | `entity/villager/villager` | pads and quiver hidden |
+| 2 | `entity/villager/type/<type>`, plains for a type vanilla has none for (the seven names, `HC/mobs/render.rs:1026-1034`) | pads and quiver hidden |
+| 3 | `armed_villagers:entity/guard/clothing` | `hat` hidden; pads shown without a chestplate; quiver shown with a bow or crossbow |
+
+The hurt tint goes on all three. Each pass is one `kept_model` call with the same pose list plus the visibility.
+Sprite names as the engine names vanilla's (no namespace, `HC/mobs/render.rs:1027`).
+
+Coplanar faces: a later pass must win over an earlier one on the same face. Check: task 5.3. Fallback with no
+engine change: keep two more copies of the body tree grown by 0.01 and 0.02 for passes 2 and 3 (three kept
+models instead of one).
+
+## D7. The clothing texture
+
+64 x 64, `assets/armed_villagers/textures/entity/guard/clothing.png`, the same layout as D5. For the artist
+(`M/docs/clothing-layout.md`, written by the coder from this list):
+
+- The robe (`jacket`, 0..28 x 38..64) is the outermost box of the body: the tunic, the belt and a cloak go there.
+  The `body` net (16..44 x 20..38) is under the robe; paint it only where the robe of the type layer is clear.
+- Sleeves on 44..60 x 22..34, cuffs and hands on 44..60 x 38..46, legs on 0..16 x 22..38.
+- Pads on 28..50 x 46..55 (both pads share it; one is mirrored). Quiver on 32..52 x 0..15.
+- Leave the head (0..32 x 0..18) clear: the villager's face shows through. The hat area is the quiver's.
+- A clear texel shows the passes below it.
+
+**Template and placeholder**, made by code that reads the model, so they always match it:
+`M/src/look/template.rs`, a pure function that paints each face of each box of the body tree (one colour a part,
+lighter for top, darker for bottom and back), with unit tests; two `#[ignore]` tests write
+`docs/art/clothing-template.png` and `assets/.../clothing.png` (the placeholder of question 8: robe front and back
+dark blue on the upper 12 rows, a brown belt on row 9 of them, grey pads, clear elsewhere). `make clothing-art`
+runs both. `png` is a dev-dependency only. No vanilla texel goes into either file.
+
+## D8. Measuring
+
+As `guard-look` task 6.2: an offscreen client 960 x 540 on this Mac, `horizon-ctl bench 10`, the render thread's
+"prepare" phase, 3 runs each, the same test world, 20 guards in view, against 20 plain villagers.
+
+| Run | Engine | Mod | Expect |
+|---|---|---|---|
+| E0 | `45808d0` | `main` today (`guard-look`) | about +15 ms (task 6.2) |
+| E1 | H1 | the same `.hmod`, not rebuilt | the same as E0: old calls unchanged |
+| E2 | H1 | old look, drawn by handle (task 3.3) | the gain of H1 alone |
+| E3 | H1 | variant A, three passes | the result; budget 1 ms over plain villagers |
+
+Also a measure test in the engine (ignored, as the `measure_*` tests of `H/crates/horizon-mod-wasm/src/
+module_cache_tests.rs:322`): 1000 draws of the guard's tree over the wasm loopback, `model_part` against
+`kept_model`.
+
+## D9. Mod code
+
+New `M/src/look/kept.rs` (handles in a static; keeping in `client_tick_post` once, before the cache is filled,
+`M/src/look/mod.rs:68-70`; the override list from `Poses` by index, pure, with tests; on a refusal one log line and
+the old `model_part` path). `model.rs` is the D5 tree (one form, pads and quiver hidden per draw, so `bake()`'s
+four forms go). `draw.rs` and `armour.rs` call `kept_model`. `variant_sprite` (`mod.rs:20-28`) becomes the type
+sprite. `template.rs` is new. Each file at most 400 lines.
