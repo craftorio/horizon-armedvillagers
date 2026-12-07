@@ -1,0 +1,100 @@
+//! The mod's hooks: each one hands its event to the server half (`server`) or to the guard look (`look`).
+
+use mod_api::{
+    self, ClientHost, ClientTickPostEvent, Config, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, ConsoleLevel,
+    Flow, Hooks, HostSide, LevelRandomHost, LevelTickPostEvent, LivingDamagePostEvent, RegisterConfigsEvent,
+    RegisterEntityLayersEvent, Registrar, RegistrationContext, RenderLivingPreEvent, RenderWornEquipmentEvent,
+};
+
+use crate::config;
+use crate::look;
+use crate::server;
+
+/// Takes one of this mod's configs. A file that does not parse is logged, and the settings from before stay.
+fn take_config(host: HostSide, file: &mod_api::ConfigFile) {
+    if file.mod_id != config::NAMESPACE {
+        return;
+    }
+    let taken = if file.file == look::settings::FILE {
+        look::settings::load(&file.text)
+    } else {
+        config::load(&file.text)
+    };
+    if let Err(why) = taken {
+        let line = format!("{}: {why}; the settings from before stay", file.file);
+        match host {
+            HostSide::Server(host) => {
+                let _ = host
+                    .messages()
+                    .console_log(config::NAMESPACE, ConsoleLevel::Warn, &line);
+            }
+            HostSide::Client(_) => eprintln!("{}: {line}", config::NAMESPACE),
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct GuardMod;
+
+#[mod_api::horizon_mod]
+impl Hooks for GuardMod {
+    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        server::register(r);
+    }
+
+    fn register_configs(&self, _host: HostSide, event: &mut RegisterConfigsEvent<'_>) {
+        event
+            .configs
+            .push(Config::new(config::NAMESPACE, ConfigKind::Server, config::DEFAULT).file(config::FILE));
+        event.configs.push(
+            Config::new(config::NAMESPACE, ConfigKind::Client, look::settings::DEFAULT).file(look::settings::FILE),
+        );
+    }
+
+    fn config_loading(&self, host: HostSide, event: &mut ConfigLoadingEvent<'_>) {
+        take_config(host, event.config);
+    }
+
+    fn config_reloading(&self, host: HostSide, event: &mut ConfigReloadingEvent<'_>) {
+        take_config(host, event.config);
+    }
+
+    /// Only listens: the hit is queued, and the next level tick (which may write) answers it.
+    fn living_damage_post(&self, _level: &mut dyn LevelRandomHost, event: &mut LivingDamagePostEvent<'_>) {
+        server::record_hit(event);
+        if event.container.health_damage() > 0.0 {
+            look::mark::record_hit(u32::try_from(event.source.causing).unwrap_or(0));
+        }
+    }
+
+    /// A guard with a hostile mob near it or its village may not go on sleeping.
+    fn can_continue_sleeping(
+        &self,
+        _host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::CanContinueSleepingEvent<'_>,
+    ) -> Option<bool> {
+        server::may_continue_sleeping(event)
+    }
+
+    fn level_tick_post(&self, host: HostSide<'_>, event: &mut LevelTickPostEvent) {
+        if let HostSide::Server(host) = host {
+            server::tick(host, event.level);
+        }
+    }
+
+    fn register_entity_layers(&self, _cx: &RegistrationContext, event: &mut RegisterEntityLayersEvent<'_>) {
+        look::register_layers(event);
+    }
+
+    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
+        look::client_tick(host);
+    }
+
+    fn render_living_pre(&self, _host: &dyn ClientHost, event: &mut RenderLivingPreEvent<'_>) -> Flow {
+        look::pre(event)
+    }
+
+    fn render_worn_equipment(&self, _host: &dyn ClientHost, event: &mut RenderWornEquipmentEvent<'_>) {
+        look::worn(event);
+    }
+}

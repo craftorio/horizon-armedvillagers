@@ -6,8 +6,9 @@
 //! them from the authoritative level through the mod API's handles.
 
 mod config;
+mod hooks;
 mod look;
 mod rules;
 mod server;
 
-pub use server::GuardMod;
+pub use hooks::GuardMod;

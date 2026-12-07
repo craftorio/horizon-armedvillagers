@@ -7,10 +7,8 @@
 //! mutable state in the sandboxed guest.
 
 use mod_api::{
-    self, ClientHost, ClientTickPostEvent, Config, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, ConsoleLevel,
-    EntityRef, EquipmentSlot, Flow, GoalSpec, Hooks, HostSide, ItemKey, ItemStack, LevelRandomHost, LevelTickPostEvent,
-    LivingDamagePostEvent, LivingRef, MobFilter, MobRef, ParticleKey, RegisterConfigsEvent, Registrar,
-    RegistrationContext, RenderLivingPreEvent, RenderWornEquipmentEvent, SpawnReason,
+    self, EntityRef, EquipmentSlot, GoalSpec, ItemKey, ItemStack, LivingRef, MobFilter, MobRef, ParticleKey, Registrar,
+    SpawnReason,
 };
 use std::sync::OnceLock;
 
@@ -215,7 +213,7 @@ fn remember_village(host: &mut dyn mod_api::ServerHost, e: EntityRef, key: [i32;
 
 /// One authoritative level tick: keep guards armed, settle babies, count the
 /// villages and add the guards they are short of.
-fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) {
+pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) {
     let Some(items) = ITEMS.get() else { return };
     let cfg = config::settings();
     let seen = survey(host, level);
@@ -311,86 +309,27 @@ fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) {
     }
 }
 
-/// Takes this mod's config. A file that does not parse is logged, and the settings from before stay.
-fn take_config(host: HostSide, file: &mod_api::ConfigFile) {
-    if file.mod_id != config::NAMESPACE {
-        return;
-    }
-    if let Err(why) = config::load(&file.text)
-        && let HostSide::Server(host) = host
-    {
-        let line = format!("{}: {why}; the settings from before stay", file.file);
-        let _ = host
-            .messages()
-            .console_log(config::NAMESPACE, ConsoleLevel::Warn, &line);
-    }
+/// Resolves the item and particle keys the guards use, once at registration.
+pub(crate) fn register(r: &mut dyn Registrar) {
+    let _ = ITEMS.set(Items {
+        sword: r.item_key(rules::SWORD),
+        shield: r.item_key(rules::SHIELD),
+        crossbow: r.item_key(rules::CROSSBOW),
+        helmet: r.item_key(rules::HELMET),
+        chestplate: r.item_key(rules::CHESTPLATE),
+        leggings: r.item_key(rules::LEGGINGS),
+        boots: r.item_key(rules::BOOTS),
+        heart: r.particle_key("minecraft:heart"),
+        spark: r.particle_key("minecraft:happy_villager"),
+    });
 }
 
-#[derive(Default)]
-pub struct GuardMod;
+/// `living_damage_post`: queues a hit for the alert of the next level tick.
+pub(crate) fn record_hit(event: &mod_api::LivingDamagePostEvent<'_>) {
+    alert::record(event);
+}
 
-#[mod_api::horizon_mod]
-impl Hooks for GuardMod {
-    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
-        let _ = ITEMS.set(Items {
-            sword: r.item_key(rules::SWORD),
-            shield: r.item_key(rules::SHIELD),
-            crossbow: r.item_key(rules::CROSSBOW),
-            helmet: r.item_key(rules::HELMET),
-            chestplate: r.item_key(rules::CHESTPLATE),
-            leggings: r.item_key(rules::LEGGINGS),
-            boots: r.item_key(rules::BOOTS),
-            heart: r.particle_key("minecraft:heart"),
-            spark: r.particle_key("minecraft:happy_villager"),
-        });
-    }
-
-    fn register_configs(&self, _host: HostSide, event: &mut RegisterConfigsEvent<'_>) {
-        event
-            .configs
-            .push(Config::new(config::NAMESPACE, ConfigKind::Server, config::DEFAULT).file(config::FILE));
-    }
-
-    fn config_loading(&self, host: HostSide, event: &mut ConfigLoadingEvent<'_>) {
-        take_config(host, event.config);
-    }
-
-    fn config_reloading(&self, host: HostSide, event: &mut ConfigReloadingEvent<'_>) {
-        take_config(host, event.config);
-    }
-
-    /// Only listens: the hit is queued, and the next level tick (which may write) answers it.
-    fn living_damage_post(&self, _level: &mut dyn LevelRandomHost, event: &mut LivingDamagePostEvent<'_>) {
-        alert::record(event);
-        if event.container.health_damage() > 0.0 {
-            look::mark::record_hit(u32::try_from(event.source.causing).unwrap_or(0));
-        }
-    }
-
-    /// A guard with a hostile mob near it or its village may not go on sleeping.
-    fn can_continue_sleeping(
-        &self,
-        _host: &mut dyn mod_api::ServerHost,
-        event: &mut mod_api::CanContinueSleepingEvent<'_>,
-    ) -> Option<bool> {
-        sleep::may_continue(event)
-    }
-
-    fn level_tick_post(&self, host: HostSide<'_>, event: &mut LevelTickPostEvent) {
-        if let HostSide::Server(host) = host {
-            tick(host, event.level);
-        }
-    }
-
-    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
-        look::client_tick(host);
-    }
-
-    fn render_living_pre(&self, _host: &dyn ClientHost, event: &mut RenderLivingPreEvent<'_>) -> Flow {
-        look::pre(event)
-    }
-
-    fn render_worn_equipment(&self, _host: &dyn ClientHost, event: &mut RenderWornEquipmentEvent<'_>) {
-        look::worn(event);
-    }
+/// `can_continue_sleeping`: whether a guard may go on sleeping.
+pub(crate) fn may_continue_sleeping(event: &mut mod_api::CanContinueSleepingEvent<'_>) -> Option<bool> {
+    sleep::may_continue(event)
 }

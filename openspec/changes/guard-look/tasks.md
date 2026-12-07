@@ -40,31 +40,41 @@ Steps 1 to 6 are the spike (design D6): stop and report to the owner when one fa
 
 ## 3. Spike S3: the guard model in a layer
 
-- [ ] 3.1 `src/look/model.rs`: the guard mesh of `OJ/client/models/GuardModel.java:26-56`, baked once with
+- [x] 3.1 `src/look/model.rs`: the guard mesh of `OJ/client/models/GuardModel.java:26-56`, baked once with
       `bake_root`. Unit test: the part names and the box count; the head box's UVs on a 128 x 128 texture.
-- [ ] 3.2 `register_entity_layers` on `minecraft:villager`; for a guard the layer calls `model_frame` and draws
+- [x] 3.2 `register_entity_layers` on `minecraft:villager`; for a guard the layer calls `model_frame` and draws
       the model with `guard`. The pre hook keeps hiding but stops drawing the cube. Check in game: a standing guard
       in the original's shape; kill one (death tilt right); a guard asleep at night lies in its bed. Screenshots.
-- [ ] 3.3 Compare the size with a plain villager beside it (the 0.9375 scale, design D4). Check: screenshot side by
+      Done: 08-s3-model, 11-s3-death (tilt right, but not red: task 7.4), 12/13-s3-sleep (in the bed).
+- [x] 3.3 Compare the size with a plain villager beside it (the 0.9375 scale, design D4). Check: screenshot side by
       side; fix the scale if the guard is too small or too big.
+      Done: `model_frame` leaves out the villager's 0.9375 scale; the guard was 7% too tall (14-s3-size). Scaled
+      about the feet in `draw.rs`; 17-s3-size shows the same height.
 
 ## 4. Spike S4: armour and items
 
-- [ ] 4.1 `src/look/armour.rs`: the armour meshes of `OJ/client/models/GuardArmorModel.java:21-33` (0.5 and 1.0),
+- [x] 4.1 `src/look/armour.rs`: the armour meshes of `OJ/client/models/GuardArmorModel.java:21-33` (0.5 and 1.0),
       the parts by slot, the texture from `equippable` `asset_id`, dye and foil worked out in the cache. Unit tests:
       the texture path of iron, leather and a mod's asset id; which parts each slot shows.
-- [ ] 4.2 Draw the armour in the layer, poses copied from the body; glint for foil. Check in game: iron armour on
+      Note: the game's atlas names vanilla's armour sprites without `minecraft:` (`entity/equipment/humanoid/iron`).
+      The client cannot read a guard's equipment, so the server puts asset, dye, glint and the held stacks into
+      the mark (design D7's fallback, `worn.rs`).
+- [x] 4.2 Draw the armour in the layer, poses copied from the body; glint for foil. Check in game: iron armour on
       every guard; give one an enchanted helmet (`/item replace entity`) and a dyed leather chestplate.
-- [ ] 4.3 Items in hand at the arms with `draw.item` (design D5). Check in game: the sword in the right hand, the
+- [x] 4.3 Items in hand at the arms with `draw.item` (design D5). Check in game: the sword in the right hand, the
       shield in the left of every second guard, both the right way round.
+      Done: 16-s4-armour (iron, an enchanted helmet with glint, red leather, swords, a shield, a crossbow).
 
 ## 5. Copy the textures and draw the biome look
 
-- [ ] 5.1 Copy `OT/guard_variants/guard_<type>.png` for the 7 types to `assets/.../guard/<type>.png`; add each to
+- [x] 5.1 Copy `OT/guard_variants/guard_<type>.png` for the 7 types to `assets/.../guard/<type>.png`; add each to
       `docs/replace-before-public.md`. Check: the list has 8 files, each in the `.hmod`.
-- [ ] 5.2 Draw the biome texture over the base (a second pass), `plains` for an unknown type. Unit test: the type
+      Done: `unzip -l` of the `.hmod` lists all 8.
+- [x] 5.2 Draw the biome texture over the base (a second pass), `plains` for an unknown type. Unit test: the type
       to sprite mapping. Check in game: guards in a plains, desert, snowy, taiga and savanna village (`/locate`),
       screenshots.
+      Done: the 7 types set on summoned guards (`VillagerData`) instead of 5 villages: 18-s5-biomes (in armour),
+      19-s5-biomes-bare (no armour: each type's colours). Real villages are checked in task 8.
 
 ## 6. Spike S5: the cost
 

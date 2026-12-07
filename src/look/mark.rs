@@ -1,14 +1,16 @@
 //! The mark of a guard for its clients (design D1): the synced entity attachment `armed_villagers:guard_look`. The
 //! server sets it on each guard and writes it only when its value changes, so a guard does not send a sync each
 //! tick. It carries what a client cannot read itself: the guard's villager type, whether it is aggressive, and a
-//! counter of the hits it landed (a client starts a swing when the counter changes).
+//! counter of the hits it landed (a client starts a swing when the counter changes), and what it wears and holds
+//! (`worn`), which a client cannot read of another entity.
 
 use std::sync::Mutex;
 
+use super::worn::{self, Worn};
 use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, Compound, EntityRef, Holder, ServerHost, Tag};
 
 /// What a client is told of a guard.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuardLook {
     /// The villager type without its namespace (`plains`, `taiga`; a mod's type keeps its namespace).
     pub variant: String,
@@ -16,6 +18,8 @@ pub struct GuardLook {
     pub aggressive: bool,
     /// One more for each hit the guard lands.
     pub swings: u32,
+    /// What it wears and holds.
+    pub worn: Worn,
 }
 
 /// The villager type `minecraft:plains` as `plains`; a type of another namespace stays whole.
@@ -31,6 +35,7 @@ pub fn encode(l: &GuardLook) -> Compound {
     c.insert("Variant".into(), Tag::String(l.variant.as_str().into()));
     c.insert("Aggressive".into(), Tag::Byte(i8::from(l.aggressive)));
     c.insert("Swings".into(), Tag::Int(l.swings as i32));
+    worn::encode(&l.worn, &mut c);
     c
 }
 
@@ -49,6 +54,7 @@ pub fn decode(c: &Compound) -> GuardLook {
         variant,
         aggressive,
         swings,
+        worn: worn::decode(c),
     }
 }
 
@@ -112,6 +118,7 @@ pub fn update(host: &mut dyn ServerHost, e: EntityRef) {
         variant,
         aggressive,
         swings,
+        worn: worn::read(host, e),
     };
     if let Some(value) = change(old.as_ref(), new) {
         let _ = LOOK.set(host, holder, value);
@@ -127,6 +134,7 @@ mod tests {
             variant: variant.to_owned(),
             aggressive,
             swings,
+            worn: Worn::default(),
         }
     }
 

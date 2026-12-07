@@ -8,3 +8,10 @@ repository or any build of it goes public. The repository goes public only when 
 | Our file | The original's file | To do |
 |---|---|---|
 | `assets/armed_villagers/textures/entity/guard/guard.png` | `src/main/resources/assets/guardvillagers/textures/entity/guard/guard.png` | redraw |
+| `assets/armed_villagers/textures/entity/guard/desert.png` | `src/main/resources/assets/guardvillagers/textures/entity/guard/guard_variants/guard_desert.png` | redraw |
+| `assets/armed_villagers/textures/entity/guard/jungle.png` | `src/main/resources/assets/guardvillagers/textures/entity/guard/guard_variants/guard_jungle.png` | redraw |
+| `assets/armed_villagers/textures/entity/guard/plains.png` | `src/main/resources/assets/guardvillagers/textures/entity/guard/guard_variants/guard_plains.png` | redraw |
+| `assets/armed_villagers/textures/entity/guard/savanna.png` | `src/main/resources/assets/guardvillagers/textures/entity/guard/guard_variants/guard_savanna.png` | redraw |
+| `assets/armed_villagers/textures/entity/guard/snow.png` | `src/main/resources/assets/guardvillagers/textures/entity/guard/guard_variants/guard_snow.png` | redraw |
+| `assets/armed_villagers/textures/entity/guard/swamp.png` | `src/main/resources/assets/guardvillagers/textures/entity/guard/guard_variants/guard_swamp.png` | redraw |
+| `assets/armed_villagers/textures/entity/guard/taiga.png` | `src/main/resources/assets/guardvillagers/textures/entity/guard/guard_variants/guard_taiga.png` | redraw |
