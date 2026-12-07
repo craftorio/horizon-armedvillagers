@@ -7,13 +7,15 @@
 //! mutable state in the sandboxed guest.
 
 use mod_api::{
-    self, Config, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, ConsoleLevel, EntityRef, EquipmentSlot,
-    GoalSpec, Hooks, HostSide, ItemKey, ItemStack, LevelRandomHost, LevelTickPostEvent, LivingDamagePostEvent,
-    LivingRef, MobFilter, MobRef, ParticleKey, RegisterConfigsEvent, Registrar, RegistrationContext, SpawnReason,
+    self, ClientHost, ClientTickPostEvent, Config, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, ConsoleLevel,
+    EntityRef, EquipmentSlot, Flow, GoalSpec, Hooks, HostSide, ItemKey, ItemStack, LevelRandomHost, LevelTickPostEvent,
+    LivingDamagePostEvent, LivingRef, MobFilter, MobRef, ParticleKey, RegisterConfigsEvent, Registrar,
+    RegistrationContext, RenderLivingPreEvent, RenderWornEquipmentEvent, SpawnReason,
 };
 use std::sync::OnceLock;
 
 use crate::config::{self, Settings};
+use crate::look;
 use crate::rules::{self, Villager};
 
 mod alert;
@@ -101,6 +103,7 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, cfg: &Settings, s: &Se
     let Some(living): Option<LivingRef> = host.living(s.entity) else {
         return;
     };
+    look::mark::update(host, s.entity);
     let (_, main, off) = rules::loadout(id);
 
     let armor = [
@@ -221,6 +224,8 @@ fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) {
     for s in seen.iter().filter(|s| s.guard && s.alive && !s.baby) {
         arm(host, items, &cfg, s);
     }
+
+    look::mark::clear_hits();
 
     // A hit on a villager calls the guards; a hurt guard is cared for.
     sleep::run(host, level, &seen, &cfg);
@@ -357,6 +362,9 @@ impl Hooks for GuardMod {
     /// Only listens: the hit is queued, and the next level tick (which may write) answers it.
     fn living_damage_post(&self, _level: &mut dyn LevelRandomHost, event: &mut LivingDamagePostEvent<'_>) {
         alert::record(event);
+        if event.container.health_damage() > 0.0 {
+            look::mark::record_hit(u32::try_from(event.source.causing).unwrap_or(0));
+        }
     }
 
     /// A guard with a hostile mob near it or its village may not go on sleeping.
@@ -372,5 +380,17 @@ impl Hooks for GuardMod {
         if let HostSide::Server(host) = host {
             tick(host, event.level);
         }
+    }
+
+    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
+        look::client_tick(host);
+    }
+
+    fn render_living_pre(&self, _host: &dyn ClientHost, event: &mut RenderLivingPreEvent<'_>) -> Flow {
+        look::pre(event)
+    }
+
+    fn render_worn_equipment(&self, _host: &dyn ClientHost, event: &mut RenderWornEquipmentEvent<'_>) {
+        look::worn(event);
     }
 }

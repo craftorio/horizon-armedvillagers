@@ -8,27 +8,35 @@ Steps 1 to 6 are the spike (design D6): stop and report to the owner when one fa
 
 ## 1. Spike S1: one cube in place of each guard
 
-- [ ] 1.1 Copy `OT/guard.png` to `assets/armed_villagers/textures/entity/guard/guard.png`. Create
+- [x] 1.1 Copy `OT/guard.png` to `assets/armed_villagers/textures/entity/guard/guard.png`. Create
       `docs/replace-before-public.md` with the file (our path, original path, `O/` commit `9074a04`, "redraw").
       Check: the `.hmod` lists the file (`unzip -l`).
-- [ ] 1.2 `src/look/mod.rs`: `render_living_pre` that, for a `minecraft:villager` whose id is in a test set
+- [x] 1.2 `src/look/mod.rs`: `render_living_pre` that, for a `minecraft:villager` whose id is in a test set
       (for now: every villager wearing a chestplate, read in `client_tick_post`), hides `head`, `body`, `arms`,
       `right_leg`, `left_leg` and draws one cube with the sprite `armed_villagers:entity/guard/guard`.
       Check in game: guards are cubes; plain villagers are unchanged; shadow and name tag (name a guard with a name
       tag) stay. Screenshot.
-- [ ] 1.3 `render_worn_equipment` hides the hands and armour slots of the same villagers. Check in game: no sword
+      Done (2026-12-07): the chestplate test set did not work, because a client reads no equipment of another
+      entity (`living_equipment` answers None there). So S1 was checked with the attachment of task 2 at once.
+      Proven on wasm: the pre hook, `hide_named` of the 5 names, our sprite from `assets/`, the name tag and the
+      shadow stay (`100-armed-villagers-look/04-s1-cubes.png`, `05-s1-cubes-name.png`).
+- [x] 1.3 `render_worn_equipment` hides the hands and armour slots of the same villagers. Check in game: no sword
       floats in front of the cube.
 
 ## 2. Spike S2: the synced attachment
 
-- [ ] 2.1 `src/look/mark.rs`: the attachment type `armed_villagers:guard_look` (variant, aggressive, swings;
+- [x] 2.1 `src/look/mark.rs`: the attachment type `armed_villagers:guard_look` (variant, aggressive, swings;
       codec; sync). Unit test: the codec round-trips; a missing field reads as its default.
-- [ ] 2.2 Server: set it where the guard tag is set and in the per-tick arm pass, only when it changes
+- [x] 2.2 Server: set it where the guard tag is set and in the per-tick arm pass, only when it changes
       (`src/server.rs`, design D1). Variant from the merchant's villager type. Check: a unit test of the "write only
       on change" rule; in game, `/data get entity` (or the mod's log line) shows it once, not each tick.
-- [ ] 2.3 Client: `client_tick_post` fills the cache from the attachment rows; S1 uses the cache, not the
+- [x] 2.3 Client: `client_tick_post` fills the cache from the attachment rows; S1 uses the cache, not the
       chestplate rule. Check in game: a guard far away when the player joins is a cube when the player walks up; a
       second client that joins later sees the same.
+      Done: a guard is drawn after the player went 600 blocks away and came back (`06-s2-walk-back.png`) and after
+      the game was quit there and opened again (`07-s2-rejoin.png`). A second client was not checked (single
+      player only). Equipment is not readable on the client: design D7's last fallback applies (the server puts
+      the worn items into the attachment), see task 4.1.
 
 ## 3. Spike S3: the guard model in a layer
 

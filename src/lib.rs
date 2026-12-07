@@ -6,6 +6,7 @@
 //! them from the authoritative level through the mod API's handles.
 
 mod config;
+mod look;
 mod rules;
 mod server;
 

@@ -1,0 +1,179 @@
+//! The mark of a guard for its clients (design D1): the synced entity attachment `armed_villagers:guard_look`. The
+//! server sets it on each guard and writes it only when its value changes, so a guard does not send a sync each
+//! tick. It carries what a client cannot read itself: the guard's villager type, whether it is aggressive, and a
+//! counter of the hits it landed (a client starts a swing when the counter changes).
+
+use std::sync::Mutex;
+
+use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, Compound, EntityRef, Holder, ServerHost, Tag};
+
+/// What a client is told of a guard.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuardLook {
+    /// The villager type without its namespace (`plains`, `taiga`; a mod's type keeps its namespace).
+    pub variant: String,
+    /// `Mob.isAggressive`, as the server reads it.
+    pub aggressive: bool,
+    /// One more for each hit the guard lands.
+    pub swings: u32,
+}
+
+/// The villager type `minecraft:plains` as `plains`; a type of another namespace stays whole.
+pub fn variant_of(villager_type: &str) -> String {
+    villager_type
+        .strip_prefix("minecraft:")
+        .unwrap_or(villager_type)
+        .to_owned()
+}
+
+pub fn encode(l: &GuardLook) -> Compound {
+    let mut c = Compound::new();
+    c.insert("Variant".into(), Tag::String(l.variant.as_str().into()));
+    c.insert("Aggressive".into(), Tag::Byte(i8::from(l.aggressive)));
+    c.insert("Swings".into(), Tag::Int(l.swings as i32));
+    c
+}
+
+/// The look of `c`; a field that is missing or of another kind reads as its default.
+pub fn decode(c: &Compound) -> GuardLook {
+    let variant = match c.get(&"Variant".into()) {
+        Some(Tag::String(s)) => s.to_string_lossy(),
+        _ => String::new(),
+    };
+    let aggressive = matches!(c.get(&"Aggressive".into()), Some(Tag::Byte(b)) if *b != 0);
+    let swings = match c.get(&"Swings".into()) {
+        Some(Tag::Int(n)) => *n as u32,
+        _ => 0,
+    };
+    GuardLook {
+        variant,
+        aggressive,
+        swings,
+    }
+}
+
+/// The mark: synced to the clients that see the guard, not copied on death.
+pub static LOOK: AttachmentType<GuardLook> = AttachmentType {
+    namespace: "armed_villagers",
+    name: "guard_look",
+    default: GuardLook::default,
+    codec: Some(AttachmentCodec {
+        encode: |l| Ok::<_, AttachmentError>(encode(l)),
+        decode: |c: &Compound| Ok(decode(c)),
+    }),
+    copy_on_death: false,
+    sync: true,
+};
+
+/// The value to write, when `new` differs from what the guard carries (`old`); None when nothing changes.
+pub fn change(old: Option<&GuardLook>, new: GuardLook) -> Option<GuardLook> {
+    (old != Some(&new)).then_some(new)
+}
+
+/// Guards that landed a hit since the last level tick, by entity id, once for each hit.
+static HITS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+
+/// `living_damage_post`: notes the attacker of a hit that took health, for the next level tick.
+pub fn record_hit(attacker: u32) {
+    if attacker != 0
+        && let Ok(mut hits) = HITS.lock()
+    {
+        hits.push(attacker);
+    }
+}
+
+/// How many hits guard `id` landed since the last level tick; takes them.
+fn take_hits(id: u32) -> u32 {
+    let Ok(mut hits) = HITS.lock() else { return 0 };
+    let before = hits.len();
+    hits.retain(|&a| a != id);
+    (before - hits.len()) as u32
+}
+
+/// Drops the hits of attackers that are no guard of a level tick that ran.
+pub fn clear_hits() {
+    if let Ok(mut hits) = HITS.lock() {
+        hits.clear();
+    }
+}
+
+/// Marks guard `e` with its type and aggression, and counts the hits it landed. Writes only on a change.
+pub fn update(host: &mut dyn ServerHost, e: EntityRef) {
+    let variant = host
+        .merchant(e)
+        .and_then(|m| m.villager_type(&*host))
+        .map(|t| variant_of(&t))
+        .unwrap_or_default();
+    let aggressive = host.mob(e).and_then(|m| m.is_aggressive(&*host)).unwrap_or(false);
+    let holder = Holder::Entity(e.id());
+    let old = LOOK.get_existing(host, holder).ok().flatten();
+    let swings = old.as_ref().map_or(0, |l| l.swings).wrapping_add(take_hits(e.id()));
+    let new = GuardLook {
+        variant,
+        aggressive,
+        swings,
+    };
+    if let Some(value) = change(old.as_ref(), new) {
+        let _ = LOOK.set(host, holder, value);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn look(variant: &str, aggressive: bool, swings: u32) -> GuardLook {
+        GuardLook {
+            variant: variant.to_owned(),
+            aggressive,
+            swings,
+        }
+    }
+
+    #[test]
+    fn the_codec_keeps_the_look() {
+        let l = look("taiga", true, 7);
+        assert_eq!(decode(&encode(&l)), l);
+    }
+
+    #[test]
+    fn a_missing_field_reads_as_its_default() {
+        let mut c = Compound::new();
+        c.insert("Variant".into(), Tag::String("desert".into()));
+        assert_eq!(decode(&c), look("desert", false, 0));
+        assert_eq!(decode(&Compound::new()), GuardLook::default());
+    }
+
+    #[test]
+    fn only_a_change_is_written() {
+        let old = look("plains", false, 2);
+        assert_eq!(change(Some(&old), old.clone()), None);
+        assert_eq!(
+            change(Some(&old), look("plains", true, 2)),
+            Some(look("plains", true, 2))
+        );
+        assert_eq!(
+            change(Some(&old), look("plains", false, 3)),
+            Some(look("plains", false, 3))
+        );
+        assert_eq!(change(None, old.clone()), Some(old));
+    }
+
+    #[test]
+    fn the_type_loses_only_the_vanilla_namespace() {
+        assert_eq!(variant_of("minecraft:snow"), "snow");
+        assert_eq!(variant_of("mymod:bog"), "mymod:bog");
+    }
+
+    #[test]
+    fn hits_are_counted_for_their_guard() {
+        clear_hits();
+        record_hit(5);
+        record_hit(6);
+        record_hit(5);
+        record_hit(0);
+        assert_eq!(take_hits(5), 2);
+        assert_eq!(take_hits(5), 0);
+        assert_eq!(take_hits(6), 1);
+    }
+}

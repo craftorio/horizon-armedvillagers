@@ -1,0 +1,10 @@
+# Art to replace before the repository is public
+
+These files are copied from seymourimadeit's Guard Villagers (https://github.com/seymourimadeit/guardvillagers,
+branch `26.1.0`, commit `9074a04`). Its `src/main/resources/` is "All Rights Reserved". The owner allowed them in the
+private first version (craftorio-launcher `docs/decisions.md`, 2026-12-07). Each one must be redrawn by us before this
+repository or any build of it goes public. The repository goes public only when this list is empty.
+
+| Our file | The original's file | To do |
+|---|---|---|
+| `assets/armed_villagers/textures/entity/guard/guard.png` | `src/main/resources/assets/guardvillagers/textures/entity/guard/guard.png` | redraw |
