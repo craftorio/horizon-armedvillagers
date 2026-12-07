@@ -94,11 +94,12 @@ server at the end. Never touch the dev server.
       38..46; the left arm and leg are mirrored.
 - [x] 5.2 `armour.rs`: chest body and boots grow 1.1 (design D5, question 1). Unit test: the chestplate body's
       depth is more than the robe's, the robe's more than the body's.
-- [ ] 5.3 The three passes of design D6 with the hidden parts per pass; `variant_sprite` becomes
+- [x] 5.3 The three passes of design D6 with the hidden parts per pass; `variant_sprite` becomes
       `entity/villager/type/<type>` with plains for others. Unit tests of the sprite rule and of the visibility
       per pass (pads only in pass 3 and only without a chestplate; quiver only in pass 3 with a bow or crossbow;
       hat hidden in pass 3). Check in game, first: a plains guard up close and turning, no flicker between the
       passes (else the fallback of D6, and say so). Screenshot.
+      Done: screenshots `102-armed-villagers-skin/21-close-front.png`, `22-close-back.png`, `24-uniform-*.png`: the clothing shows over the robe and the robe over the skin, no flicker seen. The first try showed no clothing: the game's sprite cache (`game/.horizon-cache/resourcepacks/horizon-sprites.cache`) kept the old mod's sprites; it must be cleared when a mod's textures change.
 - [ ] 5.4 Check in game: one guard of each of the seven types (summon villagers with `VillagerData` type, let the
       mod make them guards) shows the vanilla skin and robe of its type; a guard of a mod's type shows plains;
       hoods (snow, desert) show. Screenshots.
@@ -125,8 +126,9 @@ server at the end. Never touch the dev server.
 
 ## 7. Checks in game and measure
 
-- [ ] 7.1 Armour on a guard: iron set, leather dyed, an enchanted piece; no flicker of chestplate and robe; pads
+- [x] 7.1 Armour on a guard: iron set, leather dyed, an enchanted piece; no flicker of chestplate and robe; pads
       without a chestplate. Screenshots.
+      Done: `25-leather-glint-bow.png`: iron pieces, a dyed and enchanted leather chestplate (pads hidden under it), a bow. Not checked: the quiver from behind, the glint up close.
 - [ ] 7.2 Poses as `guard-look`: walk, raised sword when aggressive, hurt tint on all three passes, death, a guard
       asleep in a bed, a named guard, a guard on a lead. Screenshots.
 - [ ] 7.3 Plain villagers, a zombie villager and a wandering trader look as in vanilla.

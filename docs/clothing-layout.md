@@ -27,18 +27,27 @@ part's colour (lighter on top, darker below and behind). Regions, in texels (x f
 | Quiver | 32..52 x 0..15 | Drawn only on a guard with a bow or crossbow. It lies on the hat's place: the clothing pass never draws the hat, so our clothing has no hood; the type layers' hoods stay |
 | Head | 0..32 x 0..18 | Leave clear: the villager's face shows through |
 
+## Faces
+
+A guard also has a face variant, chosen once and kept in a tag `gv:f:<variant>` (`beard`, `moustache`, `stubble`,
+`scar`, or `plain` for none), drawn in a pass of its own over the head within 32 blocks, under a helmet:
+`assets/armed_villagers/textures/entity/guard/face_<variant>.png`, the same 64 x 64 layout. Paint only the head's
+place (0..32 x 0..18): the front 8..16 x 8..18 (10 rows: the eyes on rows 4 and 5 of it, the nose box over the
+middle of rows 7 to 9), the sides 0..8 and 16..24 on rows 8..18, the back 24..32. Everything else stays clear. A
+helmet hides the face where the helmet is opaque.
+
 ## Rebuild the art
 
-The placeholder clothing and the template are made from the model by code (`src/look/art.rs`), so they
-always match it:
+The placeholder clothing, the faces and the template are made from the model by code (`src/look/art.rs`,
+`src/look/face.rs`), so they always match it:
 
 ```sh
 make clothing-art
 ```
 
-It writes `docs/art/clothing-template.png` and every `clothing_<colour>.png`. To use drawn art instead, replace
-the PNG files in `assets/armed_villagers/textures/entity/guard/` with files of the same names and size, and do not run
-`make clothing-art` again (or remove those files from it).
+It writes `docs/art/clothing-template.png`, every `clothing_<colour>.png` and every `face_<variant>.png`. To use
+drawn art instead, replace the PNG files in `assets/armed_villagers/textures/entity/guard/` with files of the same
+names and size, and do not run `make clothing-art` again (or remove those files from it).
 
 The placeholder follows the style of the owner's tunic reference (a laced tunic, a belt with an iron buckle, copper
 shoulder pads, dark sleeves with a leather band, boots); its source's licence is unknown, so no pixel of it is

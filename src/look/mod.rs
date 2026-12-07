@@ -12,6 +12,7 @@ mod armour;
 mod art;
 mod cache;
 mod draw;
+pub mod face;
 mod kept;
 pub mod mark;
 mod model;

@@ -20,6 +20,8 @@ pub struct GuardLook {
     pub swings: u32,
     /// What it wears and holds.
     pub worn: Worn,
+    /// Its face variant (`look::face::FACES`).
+    pub face: String,
     /// Its village's uniform colour (`look::passes::UNIFORMS`).
     pub uniform: String,
 }
@@ -38,6 +40,7 @@ pub fn encode(l: &GuardLook) -> Compound {
     c.insert("Aggressive".into(), Tag::Byte(i8::from(l.aggressive)));
     c.insert("Swings".into(), Tag::Int(l.swings as i32));
     c.insert("Uniform".into(), Tag::String(l.uniform.as_str().into()));
+    c.insert("Face".into(), Tag::String(l.face.as_str().into()));
     worn::encode(&l.worn, &mut c);
     c
 }
@@ -57,12 +60,17 @@ pub fn decode(c: &Compound) -> GuardLook {
         Some(Tag::String(s)) => s.to_string_lossy(),
         _ => String::new(),
     };
+    let face = match c.get(&"Face".into()) {
+        Some(Tag::String(s)) => s.to_string_lossy(),
+        _ => String::new(),
+    };
     GuardLook {
         variant,
         aggressive,
         swings,
         worn: worn::decode(c),
         uniform,
+        face,
     }
 }
 
@@ -114,9 +122,19 @@ pub fn clear_hits() {
 /// Marks guard `e` with its type, its village's uniform from `uniforms`, and its aggression, and counts the hits it
 /// landed. Writes only on a change.
 pub fn update(host: &mut dyn ServerHost, e: EntityRef, uniforms: &[String]) {
-    let key = e
-        .tags(&*host)
-        .and_then(|tags| crate::rules::remembered_from_tags(tags.iter().map(String::as_str)));
+    let tags = e.tags(&*host).unwrap_or_default();
+    let key = crate::rules::remembered_from_tags(tags.iter().map(String::as_str));
+    let face = match super::face::from_tags(tags.iter().map(String::as_str)) {
+        Some(face) => face,
+        None => {
+            // chosen once, kept in a tag (a mod cannot read the UUID): seeded from the id and the place
+            let at = e.position(&*host).unwrap_or_default().map(|v| v.to_bits());
+            let seed = u128::from(e.id()) << 96 ^ u128::from(at[0] ^ at[1].rotate_left(21) ^ at[2].rotate_left(42));
+            let face = super::face::face_of(seed);
+            let _ = e.add_tag(host, &format!("{}{face}", super::face::TAG));
+            face
+        }
+    };
     let variant = host
         .merchant(e)
         .and_then(|m| m.villager_type(&*host))
@@ -132,6 +150,7 @@ pub fn update(host: &mut dyn ServerHost, e: EntityRef, uniforms: &[String]) {
         swings,
         worn: worn::read(host, e),
         uniform: crate::rules::uniform(key, uniforms),
+        face: face.to_owned(),
     };
     if let Some(value) = change(old.as_ref(), new) {
         let _ = LOOK.set(host, holder, value);
@@ -149,6 +168,7 @@ mod tests {
             swings,
             worn: Worn::default(),
             uniform: "red".to_owned(),
+            face: "beard".to_owned(),
         }
     }
 
@@ -164,6 +184,7 @@ mod tests {
         c.insert("Variant".into(), Tag::String("desert".into()));
         let mut want = look("desert", false, 0);
         want.uniform = String::new();
+        want.face = String::new();
         assert_eq!(decode(&c), want);
         assert_eq!(decode(&Compound::new()), GuardLook::default());
     }

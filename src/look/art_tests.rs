@@ -107,6 +107,10 @@ fn clothing_art() {
     let root = env!("CARGO_MANIFEST_DIR");
     std::fs::create_dir_all(format!("{root}/docs/art")).unwrap();
     write(&format!("{root}/docs/art/clothing-template.png"), &template(&tree));
+    for face in &crate::look::face::FACES[1..] {
+        let path = format!("{root}/assets/armed_villagers/textures/entity/guard/face_{face}.png");
+        write(&path, &crate::look::face::face_art(&tree, face));
+    }
     for (name, colour) in UNIFORMS {
         let path = format!("{root}/assets/armed_villagers/textures/entity/guard/clothing_{name}.png");
         write(&path, &clothing(&tree, colour));

@@ -2,6 +2,7 @@
 //! type layer of its villager type, and our clothing in its village's uniform colour, drawn in that order on one
 //! tree. Pure: which sprite each pass draws and which parts it hides.
 
+use super::face::face_sprite;
 use super::mark::GuardLook;
 use super::model::{HAT, PADS, QUIVER};
 use super::worn::{self, Worn};
@@ -79,6 +80,13 @@ pub fn passes(look: &GuardLook, near: bool) -> Vec<Pass> {
             sprite: clothing_sprite(&look.uniform),
             hidden: clothing,
         });
+        // the face over the head, under a helmet: the head alone, without its hat
+        if let Some(sprite) = face_sprite(&look.face) {
+            out.push(Pass {
+                sprite,
+                hidden: vec![HAT, "body", "right_arm", "left_arm", "right_leg", "left_leg"],
+            });
+        }
     }
     out
 }
@@ -116,6 +124,7 @@ mod tests {
             ..GuardLook::default()
         };
         assert_eq!(passes(&look, false).len(), 2, "no clothing far away");
+        look.face = "plain".into();
         let [skin, kind, cloth] = <[Pass; 3]>::try_from(passes(&look, true)).unwrap();
         assert_eq!(skin.sprite, SKIN);
         assert_eq!(kind.sprite, "entity/villager/type/desert");
@@ -131,5 +140,11 @@ mod tests {
         look.worn.armour[1] = Some(worn::Armour::default());
         look.worn.main = Some(holding("minecraft:crossbow"));
         assert_eq!(passes(&look, true)[2].hidden, [HAT, PADS[0], PADS[1]]);
+        // a face: a fourth pass with the head only
+        look.face = "beard".into();
+        let all = passes(&look, true);
+        assert_eq!(all[3].sprite, "armed_villagers:entity/guard/face_beard");
+        assert!(all[3].hidden.contains(&"body") && !all[3].hidden.contains(&"head"));
+        assert_eq!(passes(&look, false).len(), 2);
     }
 }
