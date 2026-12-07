@@ -137,30 +137,10 @@ fn the_ratio_follows_the_params() {
 }
 
 #[test]
-fn no_archers_while_the_engine_has_no_ranged_goal() {
-    assert!(!ranged_goal_available());
-    for id in 0..30 {
-        assert_ne!(role_of(id), Role::Archer, "guard {id}");
-        let (_, main, _) = loadout(id);
-        assert_eq!(main, SWORD);
-    }
-}
-
-#[test]
 fn every_second_guard_carries_a_shield() {
-    assert_eq!(role_of(4), Role::Sword);
-    assert_eq!(role_of(5), Role::Shield);
-    assert_eq!(loadout(5).2, Some(SHIELD));
-    assert_eq!(loadout(4).2, None);
-}
-
-#[test]
-fn archers_return_when_the_engine_has_the_goal() {
-    assert_eq!(role_for(3, true), Role::Archer);
-    assert_eq!(role_for(6, true), Role::Archer);
-    assert_eq!(role_for(4, true), Role::Sword);
-    assert_eq!(role_for(5, true), Role::Shield);
-    assert_eq!(role_for(3, false), Role::Shield);
+    assert_eq!(off_hand(5), Some(SHIELD));
+    assert_eq!(off_hand(4), None);
+    assert_eq!((0..30).filter(|&id| off_hand(id).is_some()).count(), 15);
 }
 
 #[test]

@@ -44,11 +44,6 @@ look as in vanilla.
 - **WHEN** a guard has a custom name
 - **THEN** its name tag and its shadow are drawn as for any villager
 
-#### Scenario: The look is turned off
-
-- **WHEN** the client config has `[look] enabled = false`
-- **THEN** guards are drawn as plain villagers, as before this change
-
 ### Requirement: The guard's texture follows its villager type
 
 The guard model SHALL be drawn with the base guard texture and the texture of the guard's villager type (plains,

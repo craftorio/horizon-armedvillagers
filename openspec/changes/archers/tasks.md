@@ -114,6 +114,8 @@ server at the end.
 - [ ] 6.2 Drop the dead archer stub: `ranged_goal_available`, `Role::Archer`, the crossbow item key, the two
       archer tests (`M/src/rules/tests.rs:140,158`); README's "No archers" points to the archers mod. Check:
       `make check`.
+      Note (2026-12-08): already gone, removed in the legacy cleanup after `guard-look`. `rules::off_hand(id)`
+      now gives the shield; README says "Swordsmen only".
 - [ ] 6.3 After `guard-look` tasks 1-5: the attachment's `ranged` field (design D6) with default 0, written only
       on change. Unit tests: the codec reads an old value without the field as 0; the state rule (none, bow
       draw, crossbow charge, charged) from the server reads.

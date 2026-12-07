@@ -45,7 +45,7 @@ look. Overlaps: the vanilla iron golem (another defender, its own look); none of
 6. **Fallbacks** when a step does not work on wasm (design D7): cancel the villager draw and draw all in the pre
    hook; or only armour and a sword drawn over the plain villager.
 7. **Cost check.** A spike first, on wasm, before the full model; then a measure of the frame time with many
-   guards in view (design D8). A client config turns the look off.
+   guards in view (design D8). (A client config to turn the look off was built, then removed by the owner.)
 8. **Art and credits.** The first version copies the original's guard textures (8 files, All Rights Reserved);
    each copied file is listed in a new `M/docs/replace-before-public.md`; the owner redraws them later. The model
    geometry is the original's Java code (MIT), rebuilt in Rust and credited in `M/NOTICE.md`.

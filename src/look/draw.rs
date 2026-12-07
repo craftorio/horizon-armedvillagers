@@ -12,7 +12,7 @@ use mod_api::{
 use super::cache;
 use super::pose::{self, Frame, Poses};
 use super::worn::Worn;
-use super::{SPRITE, VILLAGER, armour, model, variant_sprite, worn};
+use super::{VILLAGER, armour, model, variant_sprite, worn};
 
 /// The original's guard scale (`GuardRenderer.scale`), the same as the villager's own; `model_frame` leaves it out.
 const SCALE: f32 = 0.9375;
@@ -27,9 +27,9 @@ fn body_tint(hurt: bool) -> u32 {
     if hurt { HURT } else { 0xFF_FFFF }
 }
 
-/// The guard model and the four armour trees, baked once on the first draw.
+/// The guard model in its four forms (`model::bake`) and the four armour trees, baked once on the first draw.
 struct Models {
-    body: ModelPart,
+    body: [ModelPart; 4],
     armour: [ModelPart; 4],
 }
 
@@ -49,12 +49,6 @@ pub fn apply(root: &mut ModelPart, p: &Poses) {
     set(root, "left_arm", p.left_arm);
     set(root, "right_leg", p.right_leg);
     set(root, "left_leg", p.left_leg);
-}
-
-fn show(root: &mut ModelPart, path: [&str; 2], visible: bool) {
-    if let Some(part) = root.get_child_mut(path[0]).and_then(|p| p.get_child_mut(path[1])) {
-        part.visible = visible;
-    }
 }
 
 /// Which extra parts show (`GuardRenderer`): the shoulder pads without a chestplate, the quiver with a bow or a
@@ -125,18 +119,15 @@ impl EntityRenderLayer for GuardLayer {
             body: model::bake(),
             armour: armour::bake(),
         });
-        apply(&mut m.body, &poses);
         let (pads, quiver) = extras(&g.look.worn);
-        show(&mut m.body, ["right_arm", "shoulderPad_left"], pads);
-        show(&mut m.body, ["left_arm", "shoulderPad_right"], pads);
-        show(&mut m.body, ["body", "quiver"], quiver);
+        let body = &mut m.body[usize::from(pads) * 2 + usize::from(quiver)];
+        apply(body, &poses);
         d.model_frame();
         d.translate([0.0, FEET, 0.0]);
         d.scale([SCALE; 3]);
         d.translate([0.0, -FEET, 0.0]);
         let tint = body_tint(living.has_red_overlay);
-        d.model_part(&m.body, SPRITE, tint);
-        d.model_part(&m.body, &variant_sprite(&g.look.variant), tint);
+        d.model_part(body, &variant_sprite(&g.look.variant), tint);
         armour::draw(&mut m.armour, &poses, &g.look.worn, d);
         let seed = entity.id as i32;
         if let Some(stack) = &g.main {

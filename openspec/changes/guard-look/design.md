@@ -220,6 +220,9 @@ Each one has a workaround in the mod and is put off. The main session records th
 
 ## D11. Client config
 
+Removed by the owner (2026-12-08, after the cost check): guards always use the look; there is no client config.
+What follows was the first plan.
+
 `armed_villagers-client.toml`, `ConfigKind::Client` (`HV/game.rs:227-238`): `[look] enabled = true`. Off: the
 hooks return at once and guards look like villagers. Read once at start (a client config is read when the game
 starts). If the owner wants a distance limit (open question 2), `max_distance` goes here.

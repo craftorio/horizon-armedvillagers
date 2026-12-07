@@ -13,22 +13,20 @@ mod draw;
 pub mod mark;
 mod model;
 mod pose;
-pub mod settings;
 mod worn;
 
 pub use draw::register as register_layers;
 
-/// The sprite of the guard's base texture (`assets/armed_villagers/textures/entity/guard/guard.png`).
-pub const SPRITE: &str = "armed_villagers:entity/guard/guard";
 /// The villager types that have a biome texture (`assets/armed_villagers/textures/entity/guard/<type>.png`).
 const VARIANTS: [&str; 7] = ["desert", "jungle", "plains", "savanna", "snow", "swamp", "taiga"];
 
-/// The sprite of the biome texture drawn over the base for villager type `variant`; plains for a type with none
-/// (the original's `GuardVariantLayer`).
+/// The guard's texture for villager type `variant`: the original's base with its biome layer merged in (the
+/// original's `GuardVariantLayer`); plains for a type with none.
 pub fn variant_sprite(variant: &str) -> String {
     let v = if VARIANTS.contains(&variant) { variant } else { "plains" };
     format!("armed_villagers:entity/guard/{v}")
 }
+
 /// The entity type a guard is.
 pub(crate) const VILLAGER: &str = "minecraft:villager";
 /// The villager model's top parts; each takes its children (hat, hat rim, nose, jacket).
@@ -46,10 +44,7 @@ const WORN: [EquipmentRenderSlot; 6] = [
 /// `render_living_pre`: a guard's villager parts are hidden; our layer draws the guard.
 pub fn pre(event: &mut RenderLivingPreEvent<'_>) -> Flow {
     let e = event.entity;
-    if e.kind != VILLAGER || e.baby || !settings::enabled() {
-        return Flow::Continue;
-    }
-    if !cache::is_guard(e.id) {
+    if e.kind != VILLAGER || e.baby || !cache::is_guard(e.id) {
         return Flow::Continue;
     }
     for name in VILLAGER_PARTS {
@@ -61,7 +56,7 @@ pub fn pre(event: &mut RenderLivingPreEvent<'_>) -> Flow {
 /// `render_worn_equipment`: a guard's armour and held items are not drawn on the hidden villager.
 pub fn worn(event: &mut RenderWornEquipmentEvent<'_>) {
     let e = event.entity;
-    if e.kind != VILLAGER || e.baby || !settings::enabled() || !cache::is_guard(e.id) {
+    if e.kind != VILLAGER || e.baby || !cache::is_guard(e.id) {
         return;
     }
     for slot in WORN {

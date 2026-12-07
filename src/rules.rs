@@ -28,25 +28,12 @@ impl Default for Params {
     }
 }
 
-/// Whether the engine gives a ranged attack goal, so archers may exist. One place decides it: it is false now.
-/// A future engine goal (`RangedCrossbowAttack`, put off in craftorio-launcher `docs/horizon-fork.md`) turns
-/// archers on: return true here (or ask the engine) and `role_of` gives every third guard a crossbow. Until then
-/// a crossbow guard would only have melee goals, so no guard gets one.
-pub const fn ranged_goal_available() -> bool {
-    false
-}
-
 pub const SWORD: &str = "minecraft:iron_sword";
 pub const SHIELD: &str = "minecraft:shield";
-pub const CROSSBOW: &str = "minecraft:crossbow";
 pub const HELMET: &str = "minecraft:iron_helmet";
 pub const CHESTPLATE: &str = "minecraft:iron_chestplate";
 pub const LEGGINGS: &str = "minecraft:iron_leggings";
 pub const BOOTS: &str = "minecraft:iron_boots";
-#[allow(dead_code)]
-pub const SHIELD_TAG: &str = "armed_villagers:shield";
-#[allow(dead_code)]
-pub const ARCHER_TAG: &str = "armed_villagers:archer";
 pub const GUARD_TAG: &str = "armed_villagers:guard";
 
 /// The tag prefix each axis of a remembered village point is stored under.
@@ -110,38 +97,10 @@ pub fn guards_for(regular: usize, p: &Params) -> usize {
     (regular * p.guards).div_ceil(p.villagers.max(1))
 }
 
-/// The role a guard id plays. With archers on, one in three is an archer; of the others, half carry a shield and
-/// half only a sword. With archers off (now), every guard carries a sword and every second one a shield too.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Role {
-    Archer,
-    Shield,
-    Sword,
-}
-
-pub fn role_of(id: u32) -> Role {
-    role_for(id, ranged_goal_available())
-}
-
-/// `role_of` with the ranged answer given, so both cases are testable.
-pub fn role_for(id: u32, ranged: bool) -> Role {
-    if ranged && id.is_multiple_of(3) {
-        Role::Archer
-    } else if id % 2 == 1 {
-        Role::Shield
-    } else {
-        Role::Sword
-    }
-}
-
-/// The item ids a guard wears and holds for its role.
-pub fn loadout(id: u32) -> ([&'static str; 4], &'static str, Option<&'static str>) {
-    let armor = [HELMET, CHESTPLATE, LEGGINGS, BOOTS];
-    match role_of(id) {
-        Role::Archer => (armor, CROSSBOW, None),
-        Role::Shield => (armor, SWORD, Some(SHIELD)),
-        Role::Sword => (armor, SWORD, None),
-    }
+/// What a guard id holds in its off hand: every guard carries a sword, every second one a shield too. Archers are
+/// a separate mod (OpenSpec change `archers`).
+pub fn off_hand(id: u32) -> Option<&'static str> {
+    (id % 2 == 1).then_some(SHIELD)
 }
 
 pub fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {

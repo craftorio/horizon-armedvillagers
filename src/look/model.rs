@@ -7,8 +7,9 @@ use mod_api::{CubeDeformation, CubeListBuilder, LayerDefinition, MeshDefinition,
 /// The texture's size, in texels.
 pub const TEXTURE: u32 = 128;
 
-/// The guard's parts, at their rest pose.
-pub fn layer() -> LayerDefinition {
+/// The guard's parts, at their rest pose; the shoulder pads and the quiver only when asked for, so a frame sends
+/// no part it hides (design D8).
+pub fn layer(pads: bool, quiver: bool) -> LayerDefinition {
     let none = CubeDeformation::NONE;
     let mut mesh = MeshDefinition::new();
     let root = mesh.root();
@@ -47,14 +48,16 @@ pub fn layer() -> LayerDefinition {
             .add_box_with([-1.0, -2.0, -2.0], [4.0, 12.0, 4.0], none),
         PartPose::offset(5.0, 2.0, 0.0),
     );
-    mesh.add_or_replace_child(
-        body,
-        "quiver",
-        CubeListBuilder::create()
-            .tex_offs(100, 0)
-            .add_box_with([-2.5, -2.0, 0.0], [5.0, 10.0, 5.0], none),
-        PartPose::offset_and_rotation(0.5, 3.0, 2.3, 0.0, 0.0, 0.261_799_4),
-    );
+    if quiver {
+        mesh.add_or_replace_child(
+            body,
+            "quiver",
+            CubeListBuilder::create()
+                .tex_offs(100, 0)
+                .add_box_with([-2.5, -2.0, 0.0], [5.0, 10.0, 5.0], none),
+            PartPose::offset_and_rotation(0.5, 3.0, 2.3, 0.0, 0.0, 0.261_799_4),
+        );
+    }
     mesh.add_or_replace_child(
         head,
         "nose",
@@ -80,23 +83,25 @@ pub fn layer() -> LayerDefinition {
             .add_box_with([-2.0, 0.0, -2.0], [4.0, 12.0, 4.0], none),
         PartPose::offset(1.9, 12.0, 0.0),
     );
-    mesh.add_or_replace_child(
-        left_arm,
-        "shoulderPad_right",
-        CubeListBuilder::create()
-            .tex_offs(72, 33)
-            .mirror()
-            .add_box_with([0.0, 0.0, -3.0], [5.0, 3.0, 6.0], none),
-        PartPose::offset_and_rotation(-0.5, -3.5, 0.0, 0.0, 0.0, 0.349_065_85),
-    );
-    mesh.add_or_replace_child(
-        right_arm,
-        "shoulderPad_left",
-        CubeListBuilder::create()
-            .tex_offs(72, 33)
-            .add_box_with([-5.0, 0.0, -3.0], [5.0, 3.0, 6.0], none),
-        PartPose::offset_and_rotation(0.5, -3.5, 0.0, 0.0, 0.0, -0.349_065_85),
-    );
+    if pads {
+        mesh.add_or_replace_child(
+            left_arm,
+            "shoulderPad_right",
+            CubeListBuilder::create()
+                .tex_offs(72, 33)
+                .mirror()
+                .add_box_with([0.0, 0.0, -3.0], [5.0, 3.0, 6.0], none),
+            PartPose::offset_and_rotation(-0.5, -3.5, 0.0, 0.0, 0.0, 0.349_065_85),
+        );
+        mesh.add_or_replace_child(
+            right_arm,
+            "shoulderPad_left",
+            CubeListBuilder::create()
+                .tex_offs(72, 33)
+                .add_box_with([-5.0, 0.0, -3.0], [5.0, 3.0, 6.0], none),
+            PartPose::offset_and_rotation(0.5, -3.5, 0.0, 0.0, 0.0, -0.349_065_85),
+        );
+    }
     mesh.add_or_replace_child(
         head,
         "hat",
@@ -108,9 +113,9 @@ pub fn layer() -> LayerDefinition {
     LayerDefinition::create(mesh, TEXTURE, TEXTURE)
 }
 
-/// The guard model, baked.
-pub fn bake() -> ModelPart {
-    layer().bake_root()
+/// The guard model, baked in its four forms: index `pads * 2 + quiver`.
+pub fn bake() -> [ModelPart; 4] {
+    [(false, false), (false, true), (true, false), (true, true)].map(|(p, q)| layer(p, q).bake_root())
 }
 
 #[cfg(test)]
@@ -129,7 +134,7 @@ mod tests {
 
     #[test]
     fn the_parts_are_the_originals() {
-        let root = bake();
+        let root = layer(true, true).bake_root();
         assert_eq!(
             names(&root),
             ["body", "head", "left_arm", "left_leg", "right_arm", "right_leg"]
@@ -139,11 +144,14 @@ mod tests {
         assert_eq!(names(root.get_child("right_arm").unwrap()), ["shoulderPad_left"]);
         assert_eq!(names(root.get_child("left_arm").unwrap()), ["shoulderPad_right"]);
         assert_eq!(boxes(&root), 11);
+        let bare = &bake()[0];
+        assert_eq!(names(bare.get_child("body").unwrap()), Vec::<&str>::new());
+        assert_eq!(boxes(bare), 8);
     }
 
     #[test]
     fn the_head_box_lies_on_its_texture_place() {
-        let root = bake();
+        let root = layer(false, false).bake_root();
         let head = root.get_child("head").unwrap();
         assert_eq!((head.x, head.y, head.z), (0.0, 1.0, 0.0));
         // The box's net starts at (49, 99): its UVs fall in 49 + 0..32 across and 99 + 0..18 down of 128.

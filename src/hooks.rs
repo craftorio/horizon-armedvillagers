@@ -15,12 +15,7 @@ fn take_config(host: HostSide, file: &mod_api::ConfigFile) {
     if file.mod_id != config::NAMESPACE {
         return;
     }
-    let taken = if file.file == look::settings::FILE {
-        look::settings::load(&file.text)
-    } else {
-        config::load(&file.text)
-    };
-    if let Err(why) = taken {
+    if let Err(why) = config::load(&file.text) {
         let line = format!("{}: {why}; the settings from before stay", file.file);
         match host {
             HostSide::Server(host) => {
@@ -46,9 +41,6 @@ impl Hooks for GuardMod {
         event
             .configs
             .push(Config::new(config::NAMESPACE, ConfigKind::Server, config::DEFAULT).file(config::FILE));
-        event.configs.push(
-            Config::new(config::NAMESPACE, ConfigKind::Client, look::settings::DEFAULT).file(look::settings::FILE),
-        );
     }
 
     fn config_loading(&self, host: HostSide, event: &mut ConfigLoadingEvent<'_>) {

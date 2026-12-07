@@ -1,11 +1,7 @@
 # Armed Villagers — WebAssembly `.hmod`
 
-Craftorio's village guards (private for now). Based on Guard Villagers 0.8.0 by CGRLabs (MIT) and ideas from
-seymourimadeit's Guard Villagers (MIT code).
-
-
-Guard Villagers 0.8.0 for Horizon's sandboxed mod API, by CGRLabs (MIT). This is the Craftorio fork, branch
-`horizon`: the mod sits at the repository root and builds against craftorio/horizon (`HORIZON_COMMIT`).
+Craftorio's village guards (private for now), built against craftorio/horizon (`HORIZON_COMMIT`). Based on Guard
+Villagers 0.8.0 by CGRLabs (MIT) and on seymourimadeit's Guard Villagers (MIT code; the look, see below).
 
 - **id:** `armed_villagers`
 - **kind:** WebAssembly (`mod`, side `both`)
@@ -16,7 +12,7 @@ Guard Villagers 0.8.0 for Horizon's sandboxed mod API, by CGRLabs (MIT). This is
 On each server-side level tick the mod surveys villagers and groups nearby villagers into villages. A village
 gets one guard for every three villagers (`ceil(villagers / 3)`; the ratio is a setting). Guards are persistent
 villagers marked with a mod-owned tag. Each carries iron armour and an iron sword, every second one a shield too
-(no archers: see below). Guards get melee, hurt-by-target and nearest-hostile goals. A baby born near a guard
+(archers are a separate mod: see below). Guards get melee, hurt-by-target and nearest-hostile goals. A baby born near a guard
 grows up into a guard when the village is short, and a surplus guard goes to a neighbouring village before a new
 one is added.
 
@@ -32,10 +28,8 @@ one is added.
   particles; a guard near a toolsmith, weaponsmith or armourer gets durability back on its sword, shield and armour;
   a guard that was not hurt for a while heals slowly. Each guard has a daily limit of cleric heals and smith
   repairs. The counts of one day are kept in memory, so a restart gives a fresh day.
-- **No archers.** The engine has no ranged attack goal for a villager yet, so no guard carries a crossbow. One
-  place decides it, `rules::ranged_goal_available()`, which returns false. A future engine goal
-  (`RangedCrossbowAttack`, see craftorio-launcher `docs/horizon-fork.md`) turns archers on: every third guard then
-  gets a crossbow.
+- **Swordsmen only.** Every guard carries a sword, every second one a shield too (`rules::off_hand`). Archers are
+  a separate mod (OpenSpec change `archers`).
 
 The rules are host-free (`src/rules.rs`, `src/rules/care.rs`) and covered by unit tests. `src/server.rs` and
 `src/server/` are the thin adapter to Horizon handles, goals, equipment and item keys.
@@ -68,16 +62,10 @@ On the client each guard is drawn as a guard of seymourimadeit's Guard Villagers
 (`armed_villagers:guard_look`): its villager type, whether it is aggressive, a count of its hits, and what it wears
 and holds (a client cannot read another entity's equipment). The client hides the villager's model parts of a guard
 (`render_living_pre`, so the name tag and the shadow stay) and a layer on `minecraft:villager` draws the guard model
-in the villager's model frame: the base texture, the biome texture of its villager type (plains for a type with
-none), the armour with dye and glint, the items in its hands, the shoulder pads without a chestplate. It walks,
+in the villager's model frame: the texture of its villager type (the original's base with its biome layer merged
+in; plains for a type with none), the armour with dye and glint, the items in its hands, the shoulder pads without a chestplate. It walks,
 turns its head, raises its weapon while aggressive, swings at each hit, is tinted red when hurt, and lies in its bed
 and falls over as a villager does.
-
-`armed_villagers-client.toml` (a client config, this computer only; read when the game starts):
-
-| Key | Default | Meaning |
-|---|---|---|
-| `[look] enabled` | true | false draws guards as plain villagers (for a slow computer) |
 
 The textures are copied from the original and All Rights Reserved: this repository stays private until each file
 in `docs/replace-before-public.md` is redrawn. See `NOTICE.md`.

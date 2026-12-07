@@ -25,7 +25,6 @@ static ITEMS: OnceLock<Items> = OnceLock::new();
 struct Items {
     sword: ItemKey,
     shield: ItemKey,
-    crossbow: ItemKey,
     helmet: ItemKey,
     chestplate: ItemKey,
     leggings: ItemKey,
@@ -102,28 +101,19 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, cfg: &Settings, s: &Se
         return;
     };
     look::mark::update(host, s.entity);
-    let (_, main, off) = rules::loadout(id);
-
     let armor = [
         (EquipmentSlot::Head, items.helmet),
         (EquipmentSlot::Chest, items.chestplate),
         (EquipmentSlot::Legs, items.leggings),
         (EquipmentSlot::Feet, items.boots),
-        (
-            EquipmentSlot::MainHand,
-            if main == rules::CROSSBOW {
-                items.crossbow
-            } else {
-                items.sword
-            },
-        ),
+        (EquipmentSlot::MainHand, items.sword),
     ];
     for (slot, key) in armor {
         if living.equipment(host, slot).is_none() {
             let _ = living.set_equipment(host, slot, ItemStack::new(key, 1));
         }
     }
-    if off == Some(rules::SHIELD) && living.equipment(host, EquipmentSlot::OffHand).is_none() {
+    if rules::off_hand(id) == Some(rules::SHIELD) && living.equipment(host, EquipmentSlot::OffHand).is_none() {
         let _ = living.set_equipment(host, EquipmentSlot::OffHand, ItemStack::new(items.shield, 1));
     }
 
@@ -314,7 +304,6 @@ pub(crate) fn register(r: &mut dyn Registrar) {
     let _ = ITEMS.set(Items {
         sword: r.item_key(rules::SWORD),
         shield: r.item_key(rules::SHIELD),
-        crossbow: r.item_key(rules::CROSSBOW),
         helmet: r.item_key(rules::HELMET),
         chestplate: r.item_key(rules::CHESTPLATE),
         leggings: r.item_key(rules::LEGGINGS),
