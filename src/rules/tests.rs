@@ -100,24 +100,67 @@ fn only_the_three_axis_tags_are_key_tags() {
 }
 
 #[test]
-fn two_guards_for_every_three_villagers() {
-    assert_eq!(guards_for(0), 0);
-    assert_eq!(guards_for(1), 1);
-    assert_eq!(guards_for(2), 2);
-    assert_eq!(guards_for(3), 2);
-    assert_eq!(guards_for(4), 3);
-    assert_eq!(guards_for(5), 4);
-    assert_eq!(guards_for(6), 4);
-    assert_eq!(guards_for(8), 6);
-    assert_eq!(guards_for(12), 8);
+fn one_guard_for_every_three_villagers() {
+    let p = Params::default();
+    let counts = [
+        (0, 0),
+        (1, 1),
+        (2, 1),
+        (3, 1),
+        (4, 2),
+        (5, 2),
+        (6, 2),
+        (7, 3),
+        (8, 3),
+        (12, 4),
+    ];
+    for (villagers, guards) in counts {
+        assert_eq!(guards_for(villagers, &p), guards, "{villagers} villagers");
+    }
 }
 
 #[test]
-fn roles_cycle_archer_shield_sword() {
-    assert_eq!(role_of(3), Role::Archer);
-    assert_eq!(role_of(4), Role::Shield);
-    assert_eq!(role_of(5), Role::Sword);
-    assert_eq!(role_of(6), Role::Archer);
+fn the_ratio_follows_the_params() {
+    let two_in_three = Params {
+        guards: 2,
+        villagers: 3,
+        ..Params::default()
+    };
+    assert_eq!(guards_for(3, &two_in_three), 2);
+    assert_eq!(guards_for(4, &two_in_three), 3);
+    assert_eq!(guards_for(8, &two_in_three), 6);
+    let none = Params {
+        guards: 0,
+        ..Params::default()
+    };
+    assert_eq!(guards_for(12, &none), 0);
+}
+
+#[test]
+fn no_archers_while_the_engine_has_no_ranged_goal() {
+    assert!(!ranged_goal_available());
+    for id in 0..30 {
+        assert_ne!(role_of(id), Role::Archer, "guard {id}");
+        let (_, main, _) = loadout(id);
+        assert_eq!(main, SWORD);
+    }
+}
+
+#[test]
+fn every_second_guard_carries_a_shield() {
+    assert_eq!(role_of(4), Role::Sword);
+    assert_eq!(role_of(5), Role::Shield);
+    assert_eq!(loadout(5).2, Some(SHIELD));
+    assert_eq!(loadout(4).2, None);
+}
+
+#[test]
+fn archers_return_when_the_engine_has_the_goal() {
+    assert_eq!(role_for(3, true), Role::Archer);
+    assert_eq!(role_for(6, true), Role::Archer);
+    assert_eq!(role_for(4, true), Role::Sword);
+    assert_eq!(role_for(5, true), Role::Shield);
+    assert_eq!(role_for(3, false), Role::Shield);
 }
 
 #[test]
@@ -148,10 +191,10 @@ fn neighbours_that_claimed_different_points_are_one_village() {
             guards: vec![],
         },
     ];
-    merge_neighbours(&mut villages);
+    merge_neighbours(&mut villages, &Params::default());
     assert_eq!(villages.len(), 1);
     assert_eq!(villages[0].regular.len(), 4);
-    assert_eq!(villages[0].missing(), 3);
+    assert_eq!(villages[0].missing(&Params::default()), 2);
 }
 
 #[test]
@@ -170,7 +213,7 @@ fn villages_apart_stay_apart() {
             guards: vec![],
         },
     ];
-    merge_neighbours(&mut villages);
+    merge_neighbours(&mut villages, &Params::default());
     assert_eq!(villages.len(), 2);
 }
 
@@ -183,7 +226,7 @@ fn village_name_independent_of_mob_order() {
         for (i, k) in order.iter().enumerate() {
             vs[i].add(v(i as u32 + 1, None, [k[0] as f64, k[1] as f64, k[2] as f64]));
         }
-        merge_neighbours(&mut vs);
+        merge_neighbours(&mut vs, &Params::default());
         vs[0].key
     };
     assert_eq!(mk(&[a, b]), mk(&[b, a]));
@@ -197,7 +240,7 @@ fn surplus_guard_lends_before_hiring() {
             key: [0, 64, 0],
             own: false,
             regular: (1..=6).map(|i| v(i, None, [(i - 1) as f64, 64.0, 0.0])).collect(),
-            guards: (1000..1008).map(|i| v(i, None, [0.0, 64.0, 0.0])).collect(),
+            guards: (1000..1004).map(|i| v(i, None, [0.0, 64.0, 0.0])).collect(),
         },
         Village {
             key: [20, 64, 0],
@@ -208,10 +251,11 @@ fn surplus_guard_lends_before_hiring() {
             guards: vec![],
         },
     ];
-    rebalance(&mut villages);
-    assert_eq!(villages[0].guards.len(), 4);
-    assert_eq!(villages[1].guards.len(), 4);
-    assert_eq!(villages[0].missing() + villages[1].missing(), 0);
+    let p = Params::default();
+    rebalance(&mut villages, &p);
+    assert_eq!(villages[0].guards.len(), 2);
+    assert_eq!(villages[1].guards.len(), 2);
+    assert_eq!(villages[0].missing(&p) + villages[1].missing(&p), 0);
 }
 
 #[test]
@@ -232,7 +276,7 @@ fn grouping_creates_expected_guard_shortage() {
     let regular: Vec<Villager> = (0..8)
         .map(|i| v(i, Some([100 + i as i32, 64, 100]), [100.0 + i as f64, 64.0, 100.0]))
         .collect();
-    let villages = group_villages(regular, vec![], &|_| None);
+    let villages = group_villages(regular, vec![], &|_| None, &Params::default());
     assert_eq!(villages.len(), 1);
-    assert_eq!(villages[0].missing(), 6);
+    assert_eq!(villages[0].missing(&Params::default()), 3);
 }

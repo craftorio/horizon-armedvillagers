@@ -5,6 +5,7 @@
 //! villager grouping rules live in `rules` (pure, unit-tested); `server` drives
 //! them from the authoritative level through the mod API's handles.
 
+mod config;
 mod rules;
 mod server;
 

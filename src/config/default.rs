@@ -1,0 +1,68 @@
+//! The file written when there is none: every setting with its default and what it means. The repository has it
+//! as `examples/armed_villagers.toml` too (a test keeps the two the same; the mod package can not hold that file).
+
+pub const DEFAULT: &str = r#"# Armed Villagers: guards for every village. The game reads this file again when it changes. A key that is
+# missing keeps its default; a file that does not parse keeps the settings from before.
+
+[guards]
+# one guard for every `villagers` villagers of a village, rounded up: 1 and 3 give 2 guards for 4 villagers
+guards = 1
+villagers = 3
+# how far a guard may be from the villagers of its village, in blocks
+village_radius = 32.0
+# a baby born this close to a guard becomes a guard when it grows up, in blocks
+breed_radius = 5.0
+# extra walking speed of a guard (a villager's own is 0.5)
+speed_bonus = 0.62
+# speed multiplier while a guard runs to its target
+chase_speed = 1.5
+
+[alert]
+# when a villager is hurt by a mob or a player, the guards of its village within this many blocks of it attack
+# the attacker (0 turns it off)
+range = 32.0
+
+[enemies]
+# the species a guard hunts without being hit first (creepers are left out on purpose)
+hostile_species = [
+  "minecraft:zombie",
+  "minecraft:husk",
+  "minecraft:zombie_villager",
+  "minecraft:skeleton",
+  "minecraft:stray",
+  "minecraft:wither_skeleton",
+  "minecraft:spider",
+  "minecraft:cave_spider",
+  "minecraft:enderman",
+  "minecraft:witch",
+  "minecraft:vindicator",
+  "minecraft:evoker",
+  "minecraft:pillager",
+  "minecraft:ravager",
+  "minecraft:zoglin",
+  "minecraft:piglin",
+  "minecraft:piglin_brute",
+  "minecraft:drowned",
+  "minecraft:phantom",
+  "minecraft:slime",
+]
+
+[healing]
+# seconds between two care rounds (a cleric's heal, a smith's repair)
+interval_seconds = 4
+# a cleric villager this close (blocks) heals a hurt guard, with heart particles
+cleric_range = 8.0
+cleric_heal = 4.0
+# the most heals one guard gets from clerics in one game day
+cleric_heals_per_day = 12
+# a toolsmith, weaponsmith or armourer this close repairs the guard's sword, shield and armour
+smith_range = 8.0
+smith_repair = 25
+# the most repairs one guard gets from smiths in one game day
+smith_repairs_per_day = 12
+# a guard out of combat (not hurt) for this many seconds heals on its own
+rest_after_seconds = 30
+rest_heal = 1.0
+# seconds between two rests heals
+rest_interval_seconds = 10
+"#;

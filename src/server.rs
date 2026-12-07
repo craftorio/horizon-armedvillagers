@@ -7,12 +7,17 @@
 //! mutable state in the sandboxed guest.
 
 use mod_api::{
-    self, EntityRef, EquipmentSlot, GoalSpec, Hooks, HostSide, ItemKey, ItemStack, LevelTickPostEvent, LivingRef,
-    MobFilter, MobRef, Registrar, RegistrationContext, SpawnReason,
+    self, Config, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, ConsoleLevel, EntityRef, EquipmentSlot,
+    GoalSpec, Hooks, HostSide, ItemKey, ItemStack, LevelRandomHost, LevelTickPostEvent, LivingDamagePostEvent,
+    LivingRef, MobFilter, MobRef, ParticleKey, RegisterConfigsEvent, Registrar, RegistrationContext, SpawnReason,
 };
 use std::sync::OnceLock;
 
+use crate::config::{self, Settings};
 use crate::rules::{self, Villager};
+
+mod alert;
+mod care;
 
 /// Item keys are resolved once at registration, then reused every tick.
 static ITEMS: OnceLock<Items> = OnceLock::new();
@@ -24,42 +29,12 @@ struct Items {
     chestplate: ItemKey,
     leggings: ItemKey,
     boots: ItemKey,
-}
-
-/// The hostile species a guard hunts. Vanilla's villager already flees these;
-/// the guard's target goal makes it close instead. Creepers are deliberately
-/// left out, as in the original: a guard that charges a creeper loses a village.
-fn hostile_species() -> Vec<String> {
-    [
-        "minecraft:zombie",
-        "minecraft:husk",
-        "minecraft:zombie_villager",
-        "minecraft:skeleton",
-        "minecraft:stray",
-        "minecraft:wither_skeleton",
-        "minecraft:spider",
-        "minecraft:cave_spider",
-        "minecraft:enderman",
-        "minecraft:witch",
-        "minecraft:vindicator",
-        "minecraft:evoker",
-        "minecraft:pillager",
-        "minecraft:ravager",
-        "minecraft:zoglin",
-        "minecraft:piglin",
-        "minecraft:piglin_brute",
-        "minecraft:drowned",
-        "minecraft:phantom",
-        "minecraft:slime",
-        "minecraft:mage",
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect()
+    heart: ParticleKey,
+    spark: ParticleKey,
 }
 
 /// A mob as the grouping rules see it.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Seen {
     villager: Villager,
     entity: EntityRef,
@@ -68,6 +43,8 @@ struct Seen {
     alive: bool,
     /// The village point remembered on the entity as tags `gv:p:`, `gv:q:`, `gv:r:`.
     remembered: Option<[i32; 3]>,
+    /// The profession of a grown villager that is not a guard (`minecraft:cleric`...), when it has one.
+    profession: Option<String>,
 }
 
 fn remembered_key(host: &dyn mod_api::Host, e: EntityRef) -> Option<[i32; 3]> {
@@ -76,7 +53,7 @@ fn remembered_key(host: &dyn mod_api::Host, e: EntityRef) -> Option<[i32; 3]> {
 }
 
 /// Take one snapshot of the level's living population through handles.
-fn survey(host: &dyn mod_api::Host, level: mod_api::LevelRef) -> Vec<Seen> {
+fn survey(host: &dyn mod_api::ServerHost, level: mod_api::LevelRef) -> Vec<Seen> {
     let Some(entities) = level.all_entities(host) else {
         return Vec::new();
     };
@@ -101,6 +78,9 @@ fn survey(host: &dyn mod_api::Host, level: mod_api::LevelRef) -> Vec<Seen> {
         // farms, and handles generated villages too (0.7.1, five seeds).
         let key = remembered_key(host, e);
         let villager = Villager { id: e.id(), key, pos };
+        let profession = (!guard && !baby && alive)
+            .then(|| host.merchant(e).and_then(|m| m.profession(host)))
+            .flatten();
         out.push(Seen {
             villager,
             entity: e,
@@ -108,13 +88,14 @@ fn survey(host: &dyn mod_api::Host, level: mod_api::LevelRef) -> Vec<Seen> {
             baby,
             alive,
             remembered: key,
+            profession,
         });
     }
     out
 }
 
 /// Give a new guard its kit: armour, weapon, speed, reach, and combat goals.
-fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, s: &Seen) {
+fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, cfg: &Settings, s: &Seen) {
     let id = s.villager.id;
     let Some(living): Option<LivingRef> = host.living(s.entity) else {
         return;
@@ -148,7 +129,7 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, s: &Seen) {
     // permanent and unique by id, so re-arming never stacks it.
     let speed = mod_api::AttributeModifier::new(
         mod_api::Identifier::parse("armed_villagers:speed").unwrap(),
-        rules::GUARD_SPEED,
+        cfg.guard_speed,
         mod_api::AttributeOperation::AddValue,
     );
     let _ = living.add_attribute_modifier(
@@ -159,7 +140,7 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, s: &Seen) {
     );
     let reach = mod_api::AttributeModifier::new(
         mod_api::Identifier::parse("armed_villagers:reach").unwrap(),
-        rules::VILLAGE_RADIUS,
+        cfg.params.village_radius,
         mod_api::AttributeOperation::AddValue,
     );
     let _ = living.add_attribute_modifier(
@@ -188,7 +169,7 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, s: &Seen) {
             host,
             1,
             &GoalSpec::MeleeAttack {
-                speed: rules::CHASE_SPEED,
+                speed: cfg.chase_speed,
                 follow_unseen: true,
             },
         );
@@ -201,7 +182,7 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, s: &Seen) {
             host,
             2,
             &GoalSpec::NearestTarget {
-                prey: MobFilter::Species(hostile_species()),
+                prey: MobFilter::Species(cfg.hostile_species.clone()),
                 must_see: false,
                 must_reach: false,
                 interval: 5,
@@ -232,12 +213,17 @@ fn remember_village(host: &mut dyn mod_api::ServerHost, e: EntityRef, key: [i32;
 /// villages and add the guards they are short of.
 fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) {
     let Some(items) = ITEMS.get() else { return };
+    let cfg = config::settings();
     let seen = survey(host, level);
 
     // Discover guards and re-arm the ones already carrying the marker.
     for s in seen.iter().filter(|s| s.guard && s.alive && !s.baby) {
-        arm(host, items, s);
+        arm(host, items, &cfg, s);
     }
+
+    // A hit on a villager calls the guards; a hurt guard is cared for.
+    alert::run(host, level, &seen, &cfg);
+    care::run(host, level, &seen, &cfg);
 
     // A baby born near a guard grows into one.
     let guards_near: Vec<[f64; 3]> = seen
@@ -248,7 +234,7 @@ fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) {
     for s in seen.iter().filter(|s| !s.guard && s.baby && s.alive) {
         let near = guards_near
             .iter()
-            .any(|p| rules::distance(*p, s.villager.pos) <= rules::BREED_RADIUS);
+            .any(|p| rules::distance(*p, s.villager.pos) <= cfg.breed_radius);
         if near && !s.entity.tags(host).unwrap_or_default().iter().any(|t| t == "gv:heir") {
             let _ = s.entity.add_tag(host, "gv:heir");
         }
@@ -257,7 +243,7 @@ fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) {
         if s.entity.tags(host).unwrap_or_default().iter().any(|t| t == "gv:heir") {
             let _ = s.entity.add_tag(host, rules::GUARD_TAG);
             let _ = s.entity.remove_tag(host, "gv:heir");
-            arm(host, items, s);
+            arm(host, items, &cfg, s);
         }
     }
 
@@ -275,9 +261,12 @@ fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) {
         .filter(|s| s.guard && !s.baby && s.alive)
         .map(|s| s.villager)
         .collect();
-    let villages = rules::group_villages(regular, guards, &|id| {
-        seen.iter().find(|s| s.villager.id == id).and_then(|s| s.remembered)
-    });
+    let villages = rules::group_villages(
+        regular,
+        guards,
+        &|id| seen.iter().find(|s| s.villager.id == id).and_then(|s| s.remembered),
+        &cfg.params,
+    );
 
     for village in &villages {
         for s in seen
@@ -289,7 +278,7 @@ fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) {
     }
 
     for village in &villages {
-        for n in 0..village.missing() {
+        for n in 0..village.missing(&cfg.params) {
             let pos = rules::spawn_point(village, n);
             let Some(e) = level.spawn_mob(host, "minecraft:villager", pos, SpawnReason::Event) else {
                 continue;
@@ -297,10 +286,7 @@ fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) {
             let _ = e.add_tag(host, rules::GUARD_TAG);
             remember_village(host, e, village.key);
             let id = e.id();
-            let Some(living): Option<LivingRef> = host.living(e) else {
-                continue;
-            };
-            let mut s = Seen {
+            let s = Seen {
                 villager: Villager {
                     id,
                     key: Some(village.key),
@@ -311,11 +297,25 @@ fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) {
                 baby: false,
                 alive: true,
                 remembered: Some(village.key),
+                profession: None,
             };
-            let _ = &mut s;
-            let _ = living;
-            arm(host, items, &s);
+            arm(host, items, &cfg, &s);
         }
+    }
+}
+
+/// Takes this mod's config. A file that does not parse is logged, and the settings from before stay.
+fn take_config(host: HostSide, file: &mod_api::ConfigFile) {
+    if file.mod_id != config::NAMESPACE {
+        return;
+    }
+    if let Err(why) = config::load(&file.text)
+        && let HostSide::Server(host) = host
+    {
+        let line = format!("{}: {why}; the settings from before stay", file.file);
+        let _ = host
+            .messages()
+            .console_log(config::NAMESPACE, ConsoleLevel::Warn, &line);
     }
 }
 
@@ -333,7 +333,28 @@ impl Hooks for GuardMod {
             chestplate: r.item_key(rules::CHESTPLATE),
             leggings: r.item_key(rules::LEGGINGS),
             boots: r.item_key(rules::BOOTS),
+            heart: r.particle_key("minecraft:heart"),
+            spark: r.particle_key("minecraft:happy_villager"),
         });
+    }
+
+    fn register_configs(&self, _host: HostSide, event: &mut RegisterConfigsEvent<'_>) {
+        event
+            .configs
+            .push(Config::new(config::NAMESPACE, ConfigKind::Server, config::DEFAULT).file(config::FILE));
+    }
+
+    fn config_loading(&self, host: HostSide, event: &mut ConfigLoadingEvent<'_>) {
+        take_config(host, event.config);
+    }
+
+    fn config_reloading(&self, host: HostSide, event: &mut ConfigReloadingEvent<'_>) {
+        take_config(host, event.config);
+    }
+
+    /// Only listens: the hit is queued, and the next level tick (which may write) answers it.
+    fn living_damage_post(&self, _level: &mut dyn LevelRandomHost, event: &mut LivingDamagePostEvent<'_>) {
+        alert::record(event);
     }
 
     fn level_tick_post(&self, host: HostSide<'_>, event: &mut LevelTickPostEvent) {

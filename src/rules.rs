@@ -4,29 +4,36 @@
 //! host-facing code in `server.rs` gathers the world into snapshots, calls these
 //! rules, then writes the answers back through the mod API.
 
-/// Two guards for every three villagers a village has: four per six, six per
-/// eight. Guards are added on top, never taken from the village.
-pub const GUARDS_PER_NUM: usize = 2;
-pub const GUARDS_PER_DEN: usize = 3;
+pub mod care;
 
-/// How far a guard may be from the villagers of its village, in blocks.
-pub const VILLAGE_RADIUS: f64 = 32.0;
-/// A baby born this close to a guard becomes a guard when it grows up.
-pub const BREED_RADIUS: f64 = 5.0;
-/// How close a sword guard must be to strike.
-#[allow(dead_code)]
-pub const MELEE_REACH: f64 = 2.5;
-/// Damage of one sword swing.
-#[allow(dead_code)]
-pub const SWING_DAMAGE: f32 = 3.0;
+/// The numbers of village grouping, from the config. The ratio is `guards` guards for every `villagers` villagers
+/// of a village, rounded up: 1 for 3 gives 2 guards for 4 villagers. Guards are added on top, never taken from
+/// the village. The rest of the config (speed, ranges, species) is read by the host code, not by these rules.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Params {
+    pub guards: usize,
+    pub villagers: usize,
+    /// How far a guard may be from the villagers of its village, in blocks.
+    pub village_radius: f64,
+}
 
-/// A guard outruns the farmers it stands between (a villager's base is 0.5).
-pub const GUARD_SPEED: f64 = 0.62;
-/// Speed multiplier while the attack goals path toward a target.
-pub const CHASE_SPEED: f64 = 1.5;
-/// How close an archer comes before loosing a bolt.
-#[allow(dead_code)]
-pub const BOW_RANGE: f64 = 6.0;
+impl Default for Params {
+    fn default() -> Self {
+        Self {
+            guards: 1,
+            villagers: 3,
+            village_radius: 32.0,
+        }
+    }
+}
+
+/// Whether the engine gives a ranged attack goal, so archers may exist. One place decides it: it is false now.
+/// A future engine goal (`RangedCrossbowAttack`, put off in craftorio-launcher `docs/horizon-fork.md`) turns
+/// archers on: return true here (or ask the engine) and `role_of` gives every third guard a crossbow. Until then
+/// a crossbow guard would only have melee goals, so no guard gets one.
+pub const fn ranged_goal_available() -> bool {
+    false
+}
 
 pub const SWORD: &str = "minecraft:iron_sword";
 pub const SHIELD: &str = "minecraft:shield";
@@ -97,13 +104,13 @@ pub fn missing_goals(goals: &[&str], targets: &[&str]) -> MissingGoals {
     }
 }
 
-/// Guards a village of `regular` villagers gets: `ceil(2n/3)`.
-pub fn guards_for(regular: usize) -> usize {
-    (regular * GUARDS_PER_NUM).div_ceil(GUARDS_PER_DEN)
+/// Guards a village of `regular` villagers gets: `ceil(n * guards / villagers)`.
+pub fn guards_for(regular: usize, p: &Params) -> usize {
+    (regular * p.guards).div_ceil(p.villagers.max(1))
 }
 
-/// The role a guard id plays: one in three is an archer, one in three of the
-/// rest carries a shield, the rest carry only a sword.
+/// The role a guard id plays. With archers on, one in three is an archer; of the others, half carry a shield and
+/// half only a sword. With archers off (now), every guard carries a sword and every second one a shield too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
     Archer,
@@ -112,9 +119,14 @@ pub enum Role {
 }
 
 pub fn role_of(id: u32) -> Role {
-    if id.is_multiple_of(3) {
+    role_for(id, ranged_goal_available())
+}
+
+/// `role_of` with the ranged answer given, so both cases are testable.
+pub fn role_for(id: u32, ranged: bool) -> Role {
+    if ranged && id.is_multiple_of(3) {
         Role::Archer
-    } else if id % 3 == 1 {
+    } else if id % 2 == 1 {
         Role::Shield
     } else {
         Role::Sword
@@ -197,12 +209,12 @@ impl Village {
         self.guards.extend(other.guards.iter().copied());
     }
 
-    pub fn missing(&self) -> usize {
-        guards_for(self.regular.len()).saturating_sub(self.guards.len())
+    pub fn missing(&self, p: &Params) -> usize {
+        guards_for(self.regular.len(), p).saturating_sub(self.guards.len())
     }
 
-    pub fn surplus(&self) -> usize {
-        self.guards.len().saturating_sub(guards_for(self.regular.len()))
+    pub fn surplus(&self, p: &Params) -> usize {
+        self.guards.len().saturating_sub(guards_for(self.regular.len(), p))
     }
 
     fn nearest_guard_to(&self, pos: [f64; 3]) -> Option<usize> {
@@ -218,12 +230,12 @@ impl Village {
 }
 
 /// Fold villages whose people stand within a village radius into one.
-pub fn merge_neighbours(villages: &mut Vec<Village>) {
+pub fn merge_neighbours(villages: &mut Vec<Village>, p: &Params) {
     loop {
         let mut pair = None;
         for i in 0..villages.len() {
             for j in i + 1..villages.len() {
-                if distance(villages[i].centre(), villages[j].centre()) <= VILLAGE_RADIUS {
+                if distance(villages[i].centre(), villages[j].centre()) <= p.village_radius {
                     pair = Some((i, j));
                     break;
                 }
@@ -239,15 +251,15 @@ pub fn merge_neighbours(villages: &mut Vec<Village>) {
 }
 
 /// Move surplus guards into villages that are short, nearest pair first.
-pub fn rebalance(villages: &mut [Village]) {
+pub fn rebalance(villages: &mut [Village], p: &Params) {
     loop {
         let mut best: Option<(f64, usize, usize, usize)> = None;
         for (from, a) in villages.iter().enumerate() {
-            if a.surplus() == 0 {
+            if a.surplus(p) == 0 {
                 continue;
             }
             for (to, b) in villages.iter().enumerate() {
-                if from == to || b.missing() == 0 {
+                if from == to || b.missing(p) == 0 {
                     continue;
                 }
                 let Some(i) = a.nearest_guard_to(b.centre()) else {
@@ -288,6 +300,7 @@ pub fn group_villages(
     regular: Vec<Villager>,
     guards: Vec<Villager>,
     remembered: &dyn Fn(u32) -> Option<[i32; 3]>,
+    p: &Params,
 ) -> Vec<Village> {
     let mut villages: Vec<Village> = Vec::new();
     let mut homeless: Vec<Villager> = Vec::new();
@@ -312,7 +325,7 @@ pub fn group_villages(
                 continue;
             }
             let d = distance(pos, village.centre());
-            if d <= VILLAGE_RADIUS && best.is_none_or(|(_, bd)| d < bd) {
+            if d <= p.village_radius && best.is_none_or(|(_, bd)| d < bd) {
                 best = Some((i, d));
             }
         }
@@ -327,14 +340,14 @@ pub fn group_villages(
             villages.push(new);
         }
     }
-    merge_neighbours(&mut villages);
+    merge_neighbours(&mut villages, p);
 
     for g in guards {
         if let Some(i) = village_for(g.pos, remembered(g.id), &villages) {
             villages[i].guards.push(g);
         }
     }
-    rebalance(&mut villages);
+    rebalance(&mut villages, p);
     villages
 }
 

@@ -13,15 +13,46 @@ Guard Villagers 0.8.0 for Horizon's sandboxed mod API, by CGRLabs (MIT). This is
 
 ## Behaviour
 
-On each server-side level tick the mod surveys villagers, groups nearby villagers into villages,
-and hires `ceil(regular * 2 / 3)` guards per village. Guards are persistent entities marked with a
-mod-owned tag; they are equipped with iron armour and an iron sword, shield or crossbow, and get
-melee, hurt-by-target and nearest-hostile goals. Babies born near guards are converted into guards
-when the village is short, surplus guards lend to a neighbouring village before new hires happen,
-and attacking one guard alerts the rest.
+On each server-side level tick the mod surveys villagers and groups nearby villagers into villages. A village
+gets one guard for every three villagers (`ceil(villagers / 3)`; the ratio is a setting). Guards are persistent
+villagers marked with a mod-owned tag. Each carries iron armour and an iron sword, every second one a shield too
+(no archers: see below). Guards get melee, hurt-by-target and nearest-hostile goals. A baby born near a guard
+grows up into a guard when the village is short, and a surplus guard goes to a neighbouring village before a new
+one is added.
 
-The village rules are host-free in `src/rules.rs` and covered by unit tests. `src/server.rs` is the
-thin adapter to Horizon handles, goals, equipment and item keys.
+- **Alert.** When a plain villager is hurt by a mob or a player, the guards within `[alert] range` of it attack the
+  attacker. (Hit a guard and its mates already come, through `HurtByTarget`.)
+- **Care.** Once a second each guard looks around. A hurt guard near a cleric villager gets health and heart
+  particles; a guard near a toolsmith, weaponsmith or armourer gets durability back on its sword, shield and armour;
+  a guard that was not hurt for a while heals slowly. Each guard has a daily limit of cleric heals and smith
+  repairs. The counts of one day are kept in memory, so a restart gives a fresh day.
+- **No archers.** The engine has no ranged attack goal for a villager yet, so no guard carries a crossbow. One
+  place decides it, `rules::ranged_goal_available()`, which returns false. A future engine goal
+  (`RangedCrossbowAttack`, see craftorio-launcher `docs/horizon-fork.md`) turns archers on: every third guard then
+  gets a crossbow.
+
+The rules are host-free (`src/rules.rs`, `src/rules/care.rs`) and covered by unit tests. `src/server.rs` and
+`src/server/` are the thin adapter to Horizon handles, goals, equipment and item keys.
+
+## Config
+
+`armed_villagers.toml` (a server config, per world; the game reads it again when it changes). A key that is
+missing keeps its default; a file that does not parse is logged and the settings from before stay. The default file
+is `examples/armed_villagers.toml`.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `[guards] guards`, `villagers` | 1, 3 | guards for every `villagers` villagers, rounded up |
+| `[guards] village_radius` | 32 | how far a guard may be from its village, blocks |
+| `[guards] breed_radius` | 5 | a baby born this close to a guard becomes a guard |
+| `[guards] speed_bonus` | 0.62 | extra walking speed of a guard |
+| `[guards] chase_speed` | 1.5 | speed multiplier while running to a target |
+| `[alert] range` | 32 | guards this close to a hit villager attack the attacker; 0 turns it off |
+| `[enemies] hostile_species` | zombies, skeletons, raiders and more | species a guard hunts unprovoked (no creepers) |
+| `[healing] interval_seconds` | 4 | seconds between two care rounds of a guard |
+| `[healing] cleric_range`, `cleric_heal`, `cleric_heals_per_day` | 8, 4, 12 | a cleric's heal: range in blocks, health, limit for each game day |
+| `[healing] smith_range`, `smith_repair`, `smith_repairs_per_day` | 8, 25, 12 | a smith's repair: range, durability for each piece, limit for each game day |
+| `[healing] rest_after_seconds`, `rest_heal`, `rest_interval_seconds` | 30, 1, 10 | a guard not hurt for 30 s heals 1 every 10 s |
 
 ## Build and check
 
