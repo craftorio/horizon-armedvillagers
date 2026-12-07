@@ -10,6 +10,7 @@ use mod_api::{
 mod armour;
 mod cache;
 mod draw;
+mod kept;
 pub mod mark;
 mod model;
 mod pose;
@@ -66,6 +67,9 @@ pub fn worn(event: &mut RenderWornEquipmentEvent<'_>) {
 
 /// `client_tick_post`: which of the villagers in view are guards.
 pub fn client_tick(host: &mut dyn ClientHost) {
+    kept::keep(host, &draw::EXTRA, || {
+        (model::layer(true, true).bake_root(), armour::bake())
+    });
     cache::tick(host);
 }
 

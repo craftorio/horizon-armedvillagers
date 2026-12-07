@@ -60,7 +60,7 @@ or joining a world SHALL not remove it. The sprite SHALL be looked up by name at
 `keep_model` SHALL refuse by name and keep nothing: `NotOwned` for an id outside the calling mod's namespaces, in
 `minecraft`, or with no calling mod; `TooManyParts` and `TooManyPolygons` past the limits of one tree;
 `NotFinite` for a number that is not finite; `OverBudget` past the calling mod's limits. `free_model` SHALL refuse
-an id not owned (`NotOwned`) or not kept (`Unknown`).
+an id not owned (`NotOwned`) or not kept (`Unknown`). On a host that does not draw, both SHALL answer `Unavailable`.
 
 #### Scenario: Another mod's namespace
 

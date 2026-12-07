@@ -8,6 +8,7 @@ use mod_api::{
 };
 
 use super::draw::apply;
+use super::kept::Kept;
 use super::pose::Poses;
 use super::worn::{self, Worn};
 
@@ -107,6 +108,25 @@ pub fn draw(trees: &mut [ModelPart; 4], poses: &Poses, worn: &Worn, d: &mut dyn 
                 d.set_glint(true);
             }
             d.model_part(tree, &layer.sprite, layer.tint);
+            if glint {
+                d.set_glint(false);
+            }
+        }
+    }
+}
+
+/// Draws each armour piece of `worn` by the kept armour trees, posed as `poses`, with its glint.
+pub fn draw_kept(trees: &[Kept; 4], poses: &Poses, worn: &Worn, d: &mut dyn BlockEntityDrawContext) {
+    for (i, piece) in worn.armour.iter().enumerate() {
+        let Some(piece) = piece else { continue };
+        let kept = &trees[i];
+        let parts = kept.parts.overrides(poses, &[]);
+        for (n, layer) in worn::layers(piece, i == 2).iter().enumerate() {
+            let glint = piece.foil && n == 0;
+            if glint {
+                d.set_glint(true);
+            }
+            d.kept_model(kept.model, &parts, &layer.sprite, layer.tint);
             if glint {
                 d.set_glint(false);
             }

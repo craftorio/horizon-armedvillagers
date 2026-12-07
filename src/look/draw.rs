@@ -10,6 +10,7 @@ use mod_api::{
 };
 
 use super::cache;
+use super::kept;
 use super::pose::{self, Frame, Poses};
 use super::worn::Worn;
 use super::{VILLAGER, armour, model, variant_sprite, worn};
@@ -49,6 +50,25 @@ pub fn apply(root: &mut ModelPart, p: &Poses) {
     set(root, "left_arm", p.left_arm);
     set(root, "right_leg", p.right_leg);
     set(root, "left_leg", p.left_leg);
+}
+
+/// The body's parts a draw may hide: the shoulder pads and the quiver.
+pub const EXTRA: [&str; 3] = [
+    "left_arm/shoulderPad_right",
+    "right_arm/shoulderPad_left",
+    "body/quiver",
+];
+
+/// The parts of [`EXTRA`] hidden in a draw with `pads` and `quiver` as [`extras`] says.
+fn hidden(pads: bool, quiver: bool) -> Vec<&'static str> {
+    let mut out = Vec::new();
+    if !pads {
+        out.extend(&EXTRA[..2]);
+    }
+    if !quiver {
+        out.push(EXTRA[2]);
+    }
+    out
 }
 
 /// Which extra parts show (`GuardRenderer`): the shoulder pads without a chestplate, the quiver with a bow or a
@@ -114,21 +134,32 @@ impl EntityRenderLayer for GuardLayer {
             main_item: g.main.is_some(),
             off_item: g.off.is_some(),
         });
-        let mut models = MODELS.lock().unwrap_or_else(|p| p.into_inner());
-        let m = models.get_or_insert_with(|| Models {
-            body: model::bake(),
-            armour: armour::bake(),
-        });
         let (pads, quiver) = extras(&g.look.worn);
-        let body = &mut m.body[usize::from(pads) * 2 + usize::from(quiver)];
-        apply(body, &poses);
         d.model_frame();
         d.translate([0.0, FEET, 0.0]);
         d.scale([SCALE; 3]);
         d.translate([0.0, -FEET, 0.0]);
         let tint = body_tint(living.has_red_overlay);
-        d.model_part(body, &variant_sprite(&g.look.variant), tint);
-        armour::draw(&mut m.armour, &poses, &g.look.worn, d);
+        let sprite = variant_sprite(&g.look.variant);
+        if let Some(h) = kept::handles() {
+            d.kept_model(
+                h.body.model,
+                &h.body.parts.overrides(&poses, &hidden(pads, quiver)),
+                &sprite,
+                tint,
+            );
+            armour::draw_kept(&h.armour, &poses, &g.look.worn, d);
+        } else {
+            let mut models = MODELS.lock().unwrap_or_else(|p| p.into_inner());
+            let m = models.get_or_insert_with(|| Models {
+                body: model::bake(),
+                armour: armour::bake(),
+            });
+            let body = &mut m.body[usize::from(pads) * 2 + usize::from(quiver)];
+            apply(body, &poses);
+            d.model_part(body, &sprite, tint);
+            armour::draw(&mut m.armour, &poses, &g.look.worn, d);
+        }
         let seed = entity.id as i32;
         if let Some(stack) = &g.main {
             held(d, &poses.right_arm, false, stack, seed);
@@ -157,6 +188,14 @@ mod tests {
         let red = body_tint(true);
         assert_eq!(red >> 16, 0xFF);
         assert!((red >> 8) & 0xFF < 0xFF && red & 0xFF < 0xFF);
+    }
+
+    #[test]
+    fn a_draw_hides_the_pads_and_the_quiver_it_does_not_show() {
+        assert_eq!(hidden(true, true), Vec::<&str>::new());
+        assert_eq!(hidden(false, true), EXTRA[..2]);
+        assert_eq!(hidden(true, false), ["body/quiver"]);
+        assert_eq!(hidden(false, false), EXTRA);
     }
 
     #[test]

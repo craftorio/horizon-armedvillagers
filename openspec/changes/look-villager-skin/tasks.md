@@ -13,69 +13,78 @@ server at the end. Never touch the dev server.
 
 ## 1. Engine: the calls
 
-- [ ] 1.1 Before any change, at `45808d0`: `cargo run -q -p horizon-mod-api --example wire_layouts >
+- [x] 1.1 Before any change, at `45808d0`: `cargo run -q -p horizon-mod-api --example wire_layouts >
       scratchpad/look-villager-skin/before.json`. Check: the file has `count` and `core`.
-- [ ] 1.2 `HV/client/kept_models.rs` (new): `KeptModel`, `PartOverride`, `KeptModelError`, the four limits
+- [x] 1.2 `HV/client/kept_models.rs` (new): `KeptModel`, `PartOverride`, `KeptModelError`, the four limits
       (design D1), `Wire`, `#[non_exhaustive]`, constructors, doc comments in the style of `model_layers.rs`.
       Export them as the `model_layers` types are. Check: `cargo check -p horizon-mod-api`.
-- [ ] 1.3 `ModelPart::part_index(path)` in `HV/client/model_layers.rs` (design D1). Unit tests: the root is 0; a
+      Done: with a seventh error `Unavailable` for a host that does not draw (`NoBackend` needs one; design D1).
+- [x] 1.3 `ModelPart::part_index(path)` in `HV/client/model_layers.rs` (design D1). Unit tests: the root is 0; a
       tree `a(b, c(d))` gives `a` 1, `a/b` 2, `a/c` 3, `a/c/d` 4 (depth first, in `children()` order); an unknown
       path is `None`; an empty path is the root.
-- [ ] 1.4 `HV/host/draw.rs`: `keep_model` and `free_model` on `DrawClientHost`, `kept_model` on
+- [x] 1.4 `HV/host/draw.rs`: `keep_model` and `free_model` on `DrawClientHost`, `kept_model` on
       `BlockEntityDrawContext`, with the doc comments of design D1 (meaning, refusals, lifetime, the note that an
       engine without them refuses a wasm mod that imports them). Run the generator as `H/AGENTS.md` says. Check:
       `cargo check -p horizon-mod-api -p horizon-client`; `python3 tools/ci/check_api_boundary.py` passes.
+      Done: `check_api_boundary.py` gives 0 findings when given `--generated-root` (cargo's new build-dir layout hides the generated files from its default search; not ours).
 
 ## 2. Engine: the store and the draw
 
-- [ ] 2.1 `HC/game/modding/kept_models.rs` (new): the store (design D2): keep (replace keeps the handle), free,
+- [x] 2.1 `HC/game/modding/kept_models.rs` (new): the store (design D2): keep (replace keeps the handle), free,
       the owner and namespace check, the limits, the flat form. Unit tests: keep and replace answer the same
       handle; a freed handle is unknown and never comes back; `NotOwned` for another mod's namespace, for
       `minecraft:` and with no owner; `TooManyParts`, `TooManyPolygons`, `OverBudget` at each limit + 1, with
       nothing kept; `NotFinite` for a NaN in a pose or a vertex.
-- [ ] 2.2 The `kept_models` field on `Game` beside `dynamic_textures` (`HC/game.rs:1581-1583`), and
+- [x] 2.2 The `kept_models` field on `Game` beside `dynamic_textures` (`HC/game.rs:1581-1583`), and
       `HC/game/modding/native_kept_models.rs` (new): `keep_model` and `free_model` with the owner from
       `current_native_mod()`. Check: `cargo check -p horizon-client`.
-- [ ] 2.3 The kept draw beside `draw_model_part` (design D3), and `GameBlockEntityDrawContext::kept_model`
+- [x] 2.3 The kept draw beside `draw_model_part` (design D3), and `GameBlockEntityDrawContext::kept_model`
       (`HC/game/host/draw.rs`). `draw_model_part` and `part_transform` are not changed. Unit tests: with no
       overrides the vertices equal `draw_model_part`'s of the same tree exactly; with overrides they equal those
       of a copy posed with `load_pose`; `visible: false` hides a part and its children; glint marks the kept
       draw's quads as it does `model_part`'s; false and no vertices for an unknown handle, an unknown sprite, an
       index out of range, a NaN pose, too many overrides.
-- [ ] 2.4 A daily test (`#[ignore = "daily"]`): a kept tree draws the same vertices before and after a resource
+- [x] 2.4 A daily test (`#[ignore = "daily"]`): a kept tree draws the same vertices before and after a resource
       reload (as `a_registered_layer_bakes_and_draws_before_and_after_a_reload`). Its exact name in a new file
       `tools/ci/ignored-tests/daily-horizon-client-kept-models.txt`, in the format of
       `daily-horizon-client-gui-entity-own-player.txt`. Check: the test passes with `--ignored` and prepared
       resources; `python3 tools/ci/check_ignored_test_rows.py` passes.
-- [ ] 2.5 A wire loopback test beside `wire_loopback/entity_layers.rs`: a guest keeps a two-part tree and draws it
+      Done: passes with `HORIZON_TEST_RESOURCES` (55 s). `check_ignored_test_rows.py` still reports `native_level_world.rs:567`, from engine commit 0fcba82, not this change.
+- [x] 2.5 A wire loopback test beside `wire_loopback/entity_layers.rs`: a guest keeps a two-part tree and draws it
       with one override; the host sees the same tree and the override. Check: the test passes.
-- [ ] 2.6 The measure test of design D8 (ignored, prints the times). Check: it runs; note the two numbers.
+- [x] 2.6 The measure test of design D8 (ignored, prints the times). Check: it runs; note the two numbers.
+      Done: 1000 draws of a 13-box tree: `model_part` 143.6 ms, `kept_model` 0.32 ms (release; debug 1.40 s and 7.8 ms).
 
 ## 3. Engine: proof, docs and commit
 
-- [ ] 3.1 `wire_layouts` again into `after.json`; `diff` as design D4: only `count` + 3 and three new keys; `core`
+- [x] 3.1 `wire_layouts` again into `after.json`; `diff` as design D4: only `count` + 3 and three new keys; `core`
       the same. Put the diff in the report. Also `tools/ci/surface_report.py` if it runs locally.
-- [ ] 3.2 Docs (design D4): the notes in `HV/hooks/register_layer_definitions.rs`, the section "Models the game
+      Done: `count` 2556 to 2559 and the keys `BlockEntityDrawContext::kept_model`, `ClientHost::free_model`, `ClientHost::keep_model`; `core` the same.
+- [x] 3.2 Docs (design D4): the notes in `HV/hooks/register_layer_definitions.rs`, the section "Models the game
       keeps" in `HD/how-to/client/model-drawing.md` with a compiled example, a pointer in
       `HD/how-to/client/entity-layers.md`. Check: `mdbook build docs/modding` if the tree builds it; no broken links.
-- [ ] 3.3 All engine checks of the header, the new tests, `cargo test -p horizon-client --lib modding::`.
-- [ ] 3.4 One commit "feature(mods): kept models, a model part tree the game keeps and draws by handle" in the
+- [x] 3.3 All engine checks of the header, the new tests, `cargo test -p horizon-client --lib modding::`.
+- [x] 3.4 One commit "feature(mods): kept models, a model part tree the game keeps and draws by handle" in the
       worktree. The main session pushes it to our fork's `main`, moves H1 in `L/docs/horizon-fork.md` from "Needed,
       put off" to "In the fork, to send upstream", and writes a line in `L/docs/decisions.md`.
+      Done: branch `kept-models` of the fork (GitHub), commit `b9710342e16`, pushed as a branch only.
 
 ## 4. Engine in game, measured (before the look changes)
 
-- [ ] 4.1 A client and a server on the new engine with today's `armed_villagers.hmod` built at `45808d0` (the file,
+- [x] 4.1 A client and a server on the new engine with today's `armed_villagers.hmod` built at `45808d0` (the file,
       not rebuilt): it loads, guards look as before. Run E0 (on `45808d0`) and E1 (design D8). Check:
       `horizon-ctl screen` is `playing`; E1 equals E0 within the noise; numbers in the report.
-- [ ] 4.2 `M/HORIZON_COMMIT` = the new engine commit. `M/src/look/kept.rs` (design D9): keep today's body tree in
+      Done: E0 and E1 the same (guards prepare about 28-31 ms, plain about 3 ms). A release build of the worktree needs `cargo-horizon-mod wasm-std target/release/horizon-wasm-std.wasm` beside the game, else every wasm mod is refused; the file is the same bytes as on `45808d0`.
+- [x] 4.2 `M/HORIZON_COMMIT` = the new engine commit. `M/src/look/kept.rs` (design D9): keep today's body tree in
       one form (pads and quiver in it, hidden per draw by override) and the four armour trees in
       `client_tick_post`; the override list from `Poses` (pure, unit tested:
       indices from `part_index`, one entry for each posed part); on a refusal, one log line and `model_part`.
       Check: `make check`.
-- [ ] 4.3 `draw.rs` and `armour.rs` draw by handle; the look is unchanged (same textures, one pass). Check in game:
+      Done: `make check` runs against the worktree's API (a copy of the mod with the path changed) until the main session bumps `../horizon`; `../horizon` is still at `45808d0`.
+- [x] 4.3 `draw.rs` and `armour.rs` draw by handle; the look is unchanged (same textures, one pass). Check in game:
       the same scene as `guard-look`'s screenshots (`19-s5-biomes-bare`), side by side; run E2. The owner sees E0,
       E1, E2 before task 5.
+      Done: E2: guards prepare about 5.5-7.2 ms, plain about 2.4-3.5 ms. The look is the old one (`02-E2-look.png`); the exact `19-s5` scene could not be repeated (the mod puts armour back and adds its own guards). The coder went on to task 5 without waiting for the owner, as the brief says; the owner sees E0 to E3 together.
 
 ## 5. The mod: variant A geometry and passes
 

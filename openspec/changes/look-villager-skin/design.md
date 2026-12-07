@@ -76,6 +76,10 @@ Meaning, written in the doc comments:
   handle, an unknown sprite, an index not below `parts`, more than `KEPT_MODEL_MAX_PARTS` overrides, or a pose
   number that is not finite.
 
+Change in the code (coder, 2026-12-08): `KeptModelError` has a seventh variant, `Unavailable`, for a host that does
+not draw (a server, a test host without a client). Every error type of the vocab needs one for `NoBackend`; the
+design's six variants had none.
+
 Cost of a body draw over wasm: 7 overrides of about 41 bytes, a sprite name, a handle: about 330 bytes, against
 about 14 KB of JSON today.
 
