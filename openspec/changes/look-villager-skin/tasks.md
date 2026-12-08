@@ -170,5 +170,5 @@ See the design's last section.
       tests; the guards in `171-armed-villagers-readme-retake/` hold their swords low.
 - [x] 9.3 No quiver and no pad parts or code. `NOTICE.md`: the Guard Villagers of seymourimadeit is the source of the
       ideas only; its MIT text is no longer carried.
-- [ ] 9.4 The cost against E4 (+3.55 ms for 20 guards). See the report and `docs/decisions.md` of
+- [x] 9.4 The cost against E4 (+3.55 ms for 20 guards): measured once after the swap, +3.81 ms (guards 6.82 ms, plain 3.01 ms, median of 6 benches, a busy machine; raw numbers in `170-armed-villagers-armour-swap/raw-E5-bench.txt`). See the report and `docs/decisions.md` of
       craftorio-launcher.
