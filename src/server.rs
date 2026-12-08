@@ -44,7 +44,7 @@ struct Seen {
     alive: bool,
     /// The village point remembered on the entity as tags `gv:p:`, `gv:q:`, `gv:r:`.
     remembered: Option<[i32; 3]>,
-    /// The profession of a grown villager that is not a guard (`minecraft:cleric`...), when it has one.
+    /// The profession of a grown villager (`minecraft:cleric`...), when it has one.
     profession: Option<String>,
 }
 
@@ -79,7 +79,7 @@ fn survey(host: &dyn mod_api::ServerHost, level: mod_api::LevelRef) -> Vec<Seen>
         // farms, and handles generated villages too (0.7.1, five seeds).
         let key = remembered_key(host, e);
         let villager = Villager { id: e.id(), key, pos };
-        let profession = (!guard && !baby && alive)
+        let profession = (!baby && alive)
             .then(|| host.merchant(e).and_then(|m| m.profession(host)))
             .flatten();
         out.push(Seen {

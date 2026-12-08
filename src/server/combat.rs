@@ -1,9 +1,11 @@
-//! A guard in a fight: its stats, its blow and its chase. The numbers are in `rules::combat`.
+//! A guard in a fight: its stats, its blow, its job and its chase. The numbers are in `rules::combat`.
 //!
 //! - **Stats.** The walking speed bonus (a permanent modifier with our id), the max health and the knockback are
 //!   written again only when the config changes.
 //! - **Blow.** A villager has no attack-damage attribute, so its blow is the sword's damage alone. The hit hook
 //!   (`living_incoming_damage`) adds the config's bonus to each blow a guard deals.
+//! - **No job.** A guard is a nitwit: it never takes a job site, so it never becomes a farmer or a smith, and the
+//!   client never draws a profession under the guard look.
 //! - **Chase.** A guard is a villager, and the villager brain flees from a hostile mob near it (its panic
 //!   activity) and walks away after each hit. That fights the melee goal, which walks to the target: the guard ran
 //!   in circles and was bitten from behind. The level tick runs after the mobs, so a path to the target set here is
@@ -18,6 +20,7 @@ use super::Seen;
 use crate::config::Settings;
 use crate::rules::combat;
 
+const NITWIT: &str = "minecraft:nitwit";
 const SPEED_ID: &str = "armed_villagers:speed";
 
 /// What the hit hook needs of each guard: its blow bonus.
@@ -102,6 +105,16 @@ fn stats(host: &mut dyn ServerHost, guard: &Seen, cfg: &Settings) {
     }
 }
 
+/// A guard that holds a job (the farm it found) gives it up: it becomes a nitwit.
+fn no_job(host: &mut dyn ServerHost, guard: &Seen) {
+    let Some(merchant) = host.merchant(guard.entity) else {
+        return;
+    };
+    if merchant.profession(host).as_deref() != Some(NITWIT) {
+        let _ = merchant.set_profession(host, NITWIT);
+    }
+}
+
 /// Runs to the guard's target: the path set here is the one the guard follows next tick.
 fn chase(host: &mut dyn ServerHost, guard: &Seen, cfg: &Settings) {
     let Some(mob) = host.mob(guard.entity) else { return };
@@ -141,6 +154,9 @@ pub fn run(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], cfg: &Sett
             stats(host, guard, cfg);
         }
         kept.insert(id, key);
+        if guard.profession.as_deref() != Some(NITWIT) {
+            no_job(host, guard);
+        }
         chase(host, guard, cfg);
         blows.insert(
             id,
