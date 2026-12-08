@@ -31,13 +31,19 @@ sleep at night, to wake when a monster comes and to stand together when a villag
 
 ## At a glance
 
-- **One guard for every three villagers**, with an iron sword; every second guard carries a shield too.
-- **A look of its own**: a coat in the colour of the village's land, grey shoulder pads, one of four heads. At most
-  four guards in ten wear armour, and then only some of the pieces, as vanilla's zombies do.
-- **They defend the village.** A villager hurt by a monster or a player, or an iron golem that is hit, calls the guards
-  within 32 blocks. Guards also hunt the monsters that come near the village.
-- **They sleep at night**, and a monster near the village wakes them and keeps them on their feet until it is gone.
-- **They look after each other.** A cleric heals a hurt guard and a smith repairs its sword, shield and armour.
+- **One guard for every three villagers**, with an iron sword or an iron axe; every second guard carries a shield
+  too. Guards are villagers without a job that take up arms; a lost guard is replaced later, one a day, never in
+  the middle of a fight, and guards keep no beds, so the village still breeds.
+- **A look of its own**: a coat in the colour of the village's land, grey shoulder pads, a bald head with or without
+  an eye patch. At most four guards in ten wear armour, only some of the pieces, as vanilla's zombies do, of leather
+  in the coat's colour, chainmail or iron.
+- **They keep to their village.** A guard fights the monsters in and near its village and the ones that attack its
+  people, the most urgent first, and never chases one farther than 48 blocks from home. It leaves endermen and other
+  neutral mobs alone until they attack someone, and gives up a monster it cannot reach.
+- **They keep watch at night.** Most guards sleep, but some always stay awake and walk the village; a monster near
+  the village wakes the sleepers.
+- **They look after each other.** Out of a fight a guard heals slowly on its own; a cleric heals it faster and a
+  smith repairs its weapon, shield and armour.
 - **Cheap to draw**: twenty guards in view cost about 3.5 ms of frame time more than twenty plain villagers.
 - **Every number is a setting** (see [For server owners](#for-server-owners)).
 
@@ -69,15 +75,29 @@ Craftorio's own Horizon build, which has both.
 *Guards among the villagers on a village street. A guard is a villager that the mod armed, so it keeps its place in the village.*
 
 Each level tick the mod surveys the villagers and groups the ones that stand near each other into a village. A village
-gets `ceil(villagers / 3)` guards: four villagers get two, nine get three. The ratio is a setting.
+gets `ceil(villagers / 3)` guards, counted from its living villagers that are not guards: four villagers get two,
+nine get three, and no village gets more than six. The ratio and the cap are settings.
 
-- **No hiring.** The mod chooses a villager for each guard. It becomes a persistent villager with a mod tag, an iron
-  sword and, in every second case, a shield.
+- **Who becomes a guard.** Only a grown villager without a job (no profession yet, or a nitwit) takes up arms; a
+  villager with a profession never does. The mod spawns no villagers. A village of workers only has no guards until
+  its villagers breed and a child grows up without a job; a village with no living villagers gets none at all.
+- **Arming.** A guard is the same villager with a mod tag, an iron sword or axe and, in every second case, a shield.
+- **Coming back.** A village the mod meets for the first time arms its guards at once, as far as it has villagers
+  without a job. Once it has guards, a guard it loses is not replaced at once: one more villager takes up arms each
+  game day (20 minutes), and only while no monster is near.
+- **No bed of its own.** The beds are the villagers': a bed a guard kept would be taken from a villager without
+  one, and by vanilla's rule villagers breed only when a free bed is near for the baby. So by day a guard lets go of
+  any bed it claimed. At night it may sleep in a bed that no villager holds (a villager's bed is never free to
+  take); with none free it keeps watch.
 - **No job.** A guard is a nitwit: it never takes a job site, so a guard near a farm does not become a farmer, and no
   profession clothing shows under the guard look. A guard that held a job before (an older world) gives it up.
-- **Growing up.** A baby born within 5 blocks of a guard grows up into a guard when the village is short of one.
+- **Growing up.** A baby born within 5 blocks of a guard grows up into a guard, unless it found a job first.
 - **Moving.** A surplus guard walks to a neighbouring village before a new guard is added.
-- **Swordsmen only.** Archers are a separate mod.
+- **Swords and axes.** Seven guards in ten carry an iron sword, three an iron axe. Archers are a separate mod.
+
+![A guard in its brown coat stands on grass with an iron axe held low in its right hand.](docs/images/axe-guard.webp)
+
+*A guard with an iron axe. Each guard keeps the weapon it got first.*
 
 ## The look of a guard
 
@@ -93,7 +113,7 @@ body with its arms at its sides. It is made of four layers:
 1. the vanilla villager skin;
 2. the vanilla layer of its villager type (a hood, a hat);
 3. our coat, in the colour of the robe of the guard's villager type;
-4. its head: hair or none, and a patch over one eye or none.
+4. its face: a patch over one eye, or none.
 
 ### A coat by villager type
 
@@ -102,13 +122,12 @@ body with its arms at its sides. It is made of four layers:
 *The coat takes the main colour of the robe of vanilla's villager type: sand for a desert village, red for a savanna,
 green for a swamp, brown for the plains, and so on. Seven types, seven coats.*
 
-### Four heads
+### Two faces
 
-![Four guard heads side by side: a bald head, a bald head with an eye patch, a head with brown hair and a head with
-brown hair and an eye patch.](docs/images/heads.webp)
+![Two bald guard heads side by side: one plain, one with a patch over one eye.](docs/images/heads.webp)
 
-*A guard is bald or has shaggy brown hair, and wears a patch over one eye or not: four heads. Each guard keeps the head
-that it got the first time it was seen.*
+*Every guard is bald, as a villager is, and wears a patch over one eye or not. Each guard keeps the face that it got
+the first time it was seen.*
 
 ### Armour for some
 
@@ -119,11 +138,19 @@ that it got the first time it was seen.*
 
 Only some guards wear armour, and a guard with armour wears only some pieces, as vanilla's zombies do: by default 40%
 of the guards are armoured, and each armoured guard has a helmet in 42% of the cases, a chestplate in 56%, leggings in
-75% and boots in all of them (and at least one piece). The set is chosen once and kept. The armour is vanilla's own:
-the same models and textures as on a zombie villager, dyed leather with its dye, and the enchantment glint.
+75% and boots in all of them (and at least one piece). Each piece is leather dyed in the colour of the guard's coat
+(60%), chainmail (25%) or iron (15%). The set and the materials are chosen once and kept. The armour is vanilla's own:
+the same models and textures as on a zombie villager, dyed leather with its dye, and the enchantment glint. It
+counts as on any mob: full iron (15 points) takes half off a blow of 5.
 
-A guard that is hit turns red, as other mobs do. It walks, turns its head, lies in its bed and falls over when it dies, as a villager does. Within 32 blocks it
-shows all four layers; farther away only the vanilla skin, the villager type layer and its armour, which is cheaper.
+![Three guards side by side in full sets: leather dyed in the brown of their coat, chainmail, iron.](docs/images/armour-materials.webp)
+
+*The three materials, here as full sets: leather in the coat's colour, chainmail and iron. A guard in the game wears
+only some of the pieces, and may mix the materials.*
+
+A guard that is hit turns red, as other mobs do. It walks, turns its head, lies in its bed and falls over when it dies, as a villager does. It
+shows all four layers within 48 blocks; farther away only the vanilla skin, the villager type layer and its armour,
+which is cheaper.
 
 ## Guards defend the village
 
@@ -131,18 +158,35 @@ shows all four layers; farther away only the vanilla skin, the villager type lay
 
 *At night: two zombies reach a guard at the beds, and it swings its sword.*
 
+- **Its home.** Each guard belongs to a village (see [One guard for every three
+  villagers](#one-guard-for-every-three-villagers)), and its home is the village's centre: the middle of where the
+  village's villagers stand. The village area is 32 blocks round it, and 8 more count as a margin.
+- **Whom it fights.** A guard fights a hostile monster inside the area or the margin, one that attacks a villager
+  or a guard, or one within 8 blocks of a villager. The most urgent comes first: a monster that attacks a villager,
+  then one near a villager, then the rest, the nearest to the guard first. A guard switches only for a more urgent
+  one, so it does not dither between two.
+- **The leash.** A guard never fights farther than 48 blocks from home. Past that it drops its target and walks back
+  until it is well inside the village; a monster that runs off is let go. An idle guard outside the area walks back
+  in, and by day an idle guard walks from one villager to another as a patrol.
 - **A villager is hurt.** When a plain villager is hurt by a monster or a player, the guards within 32 blocks of it
-  attack the attacker.
-- **A guard is hit.** Its mates already come, through the villager's own "hurt by" rule.
-- **An iron golem is hit.** The guards come as for a villager. A guard that sleeps is woken first.
-- **Hunting.** Guards attack the hostile species of the list in the settings (zombies, skeletons, raiders and more;
-  creepers are left out on purpose) without being hit first.
-- **How a guard fights.** A guard walks at a villager's pace and runs only to reach its target (at 0.45, about twice
-  a zombie's speed). It goes straight at its target and keeps at it: the villager's own fear of monsters, which made
-  guards run in circles and be bitten from behind, does not move a guard that has a target.
+  attack the attacker. A guard that is hit calls its mates through the villager's own "hurt by" rule. A hit on an
+  iron golem calls the guards as a hit on a villager does; a guard that sleeps is woken first.
+- **Which monsters.** Guards hunt the hostile species of the list in the settings (zombies, skeletons, raiders and
+  more) without being hit first. Creepers are left out (a blow makes one blow up in the village; vanilla's iron golem
+  leaves them alone too), and so are phantoms, which fly out of a sword's reach. Endermen, spiders, wolves, piglins
+  and other mobs that are neutral until provoked are on a second list: a guard fights one only while it attacks a
+  villager, a guard or a player in the village, never first.
+- **Out of reach.** A guard that does not get nearer to its target for 5 seconds (the target stands across water,
+  on a pillar or in a hole) gives it up and leaves it alone until that mob moves away from where it stood or attacks
+  someone. A mob in the air more than 2.5 blocks above a guard is never a target. Guards do not walk into water.
+- **How a guard fights.** A guard walks at a villager's pace and runs only to reach its target, about 2.7
+  blocks a second, as a vindicator charges (a zombie walks 2.4). It faces its target, not the player near it, and goes straight at it:
+  the villager's own fear of monsters, which made guards run in circles and be bitten from behind, does not move a
+  guard that has a target.
 - **Its numbers.** A guard has 24 health, as a vindicator has (a villager has 20). A villager has no attack damage
-  of its own, so its blow would be the sword's 5 alone; the mod adds 3 to each blow of a guard, so it kills a zombie
-  in three hits, and gives the blow a small push. One guard beats one zombie, and two guards beat four zombies at
+  of its own, so its blow is its weapon's alone: 5 for an iron sword, 9 for an iron axe. The mod adds 3 to a
+  sword's blow (8) and nothing to an axe's (9), so both kill a zombie in three hits, and gives each blow a small push.
+  A guard strikes once a second with either weapon. One guard beats one zombie, and two guards beat four zombies at
   night (see the tests in [For developers](#for-developers)).
 - **Its shield.** A guard with a shield blocks blows from its front, as a player's raised shield does, except for
   half a second after its own swing. Blows from the side and from behind go through, so a guard among several
@@ -151,28 +195,36 @@ shows all four layers; farther away only the vanilla skin, the villager type lay
   then gets a level from the same rule (one for each 128 blocks from the spawn) and grows as a monster does: +4%
   health, +3% damage and +0.08 armour a level. Without Ascension guards have no level. The setting `[levels] mode`
   turns it on or off.
-- **The pose.** A guard holds its sword low at rest. In a fight it raises the sword and the shield arm, and each hit
+- **The pose.** A guard holds its weapon low at rest. In a fight it raises the weapon and the shield arm, and each hit
   is a swing: the arm goes up overhead, strikes down and comes back, and the body turns with it.
 
-## Sleep, and waking on danger
+## Sleep, the night watch and waking on danger
 
 ![Two guards asleep in red beds side by side at night, a lantern between them, their swords put away.](docs/images/night-bed.webp)
 
 *Guards sleep at night as villagers do.*
 
-- A hostile monster within 16 blocks of a sleeping guard, or of its village, wakes the guard, and it goes for the
-  nearest hostile monster.
-- While the danger lasts, the guard cannot be put back to bed. The check runs twice a second, so a guard is not laid
-  down and woken every tick.
+- **The watch.** At night a guard sleeps only when a guard on watch stands within 24 blocks of it, so each part of
+  the village keeps one awake. On top of that, at most 60% of a village's guards sleep (rounded down), and at least
+  one watches. The guards on watch walk the village from one villager's house to another. Who watches turns each
+  night, and the choice is made again every few seconds from the guards alive: when a watcher dies or walks off, a
+  sleeper near its place wakes and takes the watch. A watcher stops watching only when another stands well within
+  its 24 blocks, so two guards do not trade the watch back and forth.
+- **No bed.** A guard keeps no bed by day (see above). A guard that has not found a free bed a minute into the
+  night does not look for one: it keeps watch, and counts as a watcher.
+- **Waking.** A hostile monster within 16 blocks of a sleeping guard, or of its village, wakes the guard, and it
+  goes for the nearest hostile monster. While the danger lasts, the guard cannot be put back to bed. The check runs
+  twice a second, so a guard is not laid down and woken every tick.
 
 ## The cleric heals, the smith repairs
 
 Each guard looks around on a regular round (every 4 seconds by default).
 
 - **A cleric** within 8 blocks heals a hurt guard by 4 health, with heart particles.
-- **A toolsmith, a weaponsmith or an armourer** within 8 blocks gives durability back to the guard's sword, shield and
+- **A toolsmith, a weaponsmith or an armourer** within 8 blocks gives durability back to the guard's weapon, shield and
   armour: 25 points for each piece.
-- **Rest.** A guard that was not hurt for 30 seconds heals 1 health every 10 seconds.
+- **Rest.** A guard out of a fight (no target) that was not hurt for 10 seconds heals 1 health every 4 seconds,
+  until it is full: from 4 to 24 health in about 80 seconds. It does not eat; it rests.
 - **Daily limits.** Each guard gets at most 12 cleric heals and 12 smith repairs for each game day. The counts of a
   day are kept in memory, so a restart gives a fresh day.
 
@@ -187,28 +239,42 @@ stay. The default file is [`examples/armed_villagers.toml`](examples/armed_villa
 | Key | Default | What it does |
 |---|---|---|
 | `[guards] guards`, `villagers` | `1`, `3` | Guards for every `villagers` villagers of a village, rounded up. |
+| `[guards] max_per_village` | `6` | The most guards a village gets; one with more keeps them, but gets no new ones. |
 | `[guards] village_radius` | `32.0` | How far a guard may be from the villagers of its village, in blocks. |
 | `[guards] breed_radius` | `5.0` | A baby born this close to a guard becomes a guard. |
+| `[guards] refill_seconds` | `1200` | A village that lost guards arms one more villager without a job this often (a game day), while no monster is near. |
 | `[guards] speed_bonus` | `0.0` | Extra walking speed of a guard, on top of a villager's own 0.5. |
-| `[guards] chase_speed` | `0.9` | Speed multiplier while a guard runs to its target: 0.45, about twice a zombie's. |
+| `[guards] chase_speed` | `0.5` | Speed multiplier while a guard runs to its target: about 2.7 blocks/s, a vindicator's charge. |
+| `[home] radius`, `margin` | `32.0`, `8.0` | The village area round its centre, and the margin outside it in which a monster still counts. |
+| `[home] leash` | `48.0` | A guard never fights farther than this from home; past it, it walks back. |
+| `[home] threat` | `8.0` | A monster this close to a villager is fought first, wherever it is inside the leash. |
+| `[home] give_up_seconds`, `moved` | `5`, `1.5` | A guard that gets no nearer to its target for 5 s gives it up until the mob moves 1.5 blocks or attacks someone. |
+| `[home] reach_above` | `2.5` | A mob in the air more than this above a guard is out of reach. |
+| `[home] patrol_seconds` | `20` | How often an idle guard walks to one of its villagers by day (and a watcher at night). `0` turns it off. |
 | `[combat] max_health` | `24.0` | A guard's max health (a vindicator's; a villager has 20). |
-| `[combat] attack_bonus` | `3.0` | Added to each blow, on top of the iron sword's 5. |
+| `[combat] attack_bonus` | `3.0` | Added to each blow of a sword, on top of its 5. |
 | `[combat] knockback` | `0.5` | The extra push of a guard's blow. |
 | `[combat] shield` | `true` | A guard with a shield blocks blows from its front. |
+| `[weapons] sword`, `axe` | `0.7`, `0.3` | The shares of guards with an iron sword and with an iron axe. |
+| `[weapons] axe_bonus` | `0.0` | Added to each blow of an axe, on top of its 9. |
 | `[levels] mode` | `auto` | Guard levels: `auto` only with Craftorio Ascension, `distance` always, `off` never. |
 | `[levels] blocks_per_level`, `min`, `max` | `128.0`, `1`, `60` | The level is `min` plus one for each 128 blocks from the world spawn, at most `max` (Ascension's rule). |
 | `[levels] health_per_level`, `damage_per_level`, `armour_per_level` | `0.04`, `0.03`, `0.08` | What a level adds: a share of the health, a share of the blow, armour points (Ascension's numbers). |
 | `[alert] range` | `32.0` | Guards this close to a hurt villager or a hit golem attack the attacker. `0` turns it off. |
 | `[sleep] wake_radius` | `16.0` | A hostile mob this close to a sleeping guard or to its village wakes the guard. `0` turns it off. |
+| `[sleep] watch_radius` | `24.0` | At night a guard sleeps only with a guard on watch this close. |
+| `[sleep] max_sleeping_share` | `0.6` | At most this share of a village's guards sleep; the others watch. |
 | `[armour] armoured` | `0.4` | The share of guards that wear any armour, 0 to 1. The others wear only their coat. |
 | `[armour] head`, `chest`, `legs`, `feet` | `0.42`, `0.56`, `0.75`, `1.0` | For an armoured guard, the chance of each piece (vanilla's zombie on Normal); at least one is given. |
-| `[enemies] hostile_species` | zombies, skeletons, raiders and more | The species a guard hunts without being hit first (no creepers). |
+| `[armour] leather`, `chainmail`, `iron` | `0.6`, `0.25`, `0.15` | The shares of the materials of each piece; leather is dyed in the coat's colour. |
+| `[enemies] hostile_species` | zombies, skeletons, raiders and more | The species a guard hunts without being hit first (no creepers, no phantoms). |
+| `[enemies] neutral_species` | endermen, spiders, wolves, piglins and more | The species a guard fights only while they attack a villager, a guard or a player in the village. |
 | `[healing] interval_seconds` | `4` | Seconds between two care rounds of a guard. |
 | `[healing] cleric_range`, `cleric_heal` | `8.0`, `4.0` | A cleric's reach in blocks and the health it gives. |
 | `[healing] cleric_heals_per_day` | `12` | The most heals one guard gets from clerics in a game day. |
 | `[healing] smith_range`, `smith_repair` | `8.0`, `25` | A smith's reach in blocks and the durability it gives each piece. |
 | `[healing] smith_repairs_per_day` | `12` | The most repairs one guard gets from smiths in a game day. |
-| `[healing] rest_after_seconds`, `rest_heal`, `rest_interval_seconds` | `30`, `1.0`, `10` | A guard not hurt for 30 s heals 1 every 10 s. |
+| `[healing] rest_after_seconds`, `rest_heal`, `rest_interval_seconds` | `10`, `1.0`, `4` | A guard with no target and not hurt for 10 s heals 1 every 4 s. |
 
 Each key is explained in the comments of the example file.
 
@@ -223,8 +289,10 @@ Each key is explained in the comments of the example file.
   villager. Measured on an Apple M3 Pro (Metal, 960 x 540, release build, six benches of ten seconds), with twenty
   guards in view against twenty plain villagers in view, the render thread's `prepare` phase (where a mod's entity layer
   runs) took about **3.5 to 3.8 ms** more: 6.8 ms against 3.0 ms on the last run, on a machine that was busy with other
-  work (3.55 ms on an idle one). Without the kept-models calls the same look cost about 27 ms. A guard farther than 32
-  blocks is cheaper still.
+  work (3.55 ms on an idle one). Without the kept-models calls the same look cost about 27 ms. That bench drew the
+  clothing within 32 blocks; it is drawn within 48 blocks now (the owner, 2026-12-08: past that the details are not
+  seen), so a crowd of guards between 32 and 48 blocks costs a little more than the bench says. A guard farther than
+  48 blocks is cheaper still.
 
 ## Licence
 
@@ -240,7 +308,7 @@ and the vanilla villager textures are drawn by name and not shipped.
 - **[seymourimadeit](https://github.com/seymourimadeit/guardvillagers)**: the original Guard Villagers for Java Minecraft.
   Thank you for the design that inspired it: a village that keeps its own guards, with sword, shield and armour. We keep
   no code and no art of it; it is the idea that we took.
-- **The art**: the coats, the heads and the hair are sampled from the owner's own reference pictures, which he made.
+- **The art**: the coats are sampled from the owner's own reference pictures, which he made.
   The coat colours are the colours of vanilla's villager robes. The in-game pictures on this page were taken with
   [BSL Shaders](https://modrinth.com/shader/bsl-shaders) by capttatsu.
 
@@ -270,4 +338,22 @@ and the vanilla villager textures are drawn by name and not shipped.
   without armour won 5 of 10, one in iron 10 of 10, and two guards lost to four zombies in 10 rounds of 10.
   Without levels the two guards won 10 of 10 both without armour and with the default armour share; with levels
   they wore the default armour share.
+- Keeping to the village was tested in game (2026-12-08, the pack's client with Ascension, a snowy igloo village and a
+  test village of six villagers), against the build before the change:
+
+  | Test | Before | After |
+  |---|---|---|
+  | A zombie 50 blocks from the village: the farthest a guard went from home | 60.2 blocks | 33.5 (test village: 16.3) |
+  | A zombie led off to 90 blocks | guards followed to 90, still 86 to 95 out 30 s later | at most 38, back at 8 in 30 s |
+  | A zombie in the village beside a villager | not killed in 60 s, the villager died | killed in 7 s, the villager lived |
+  | A zombie across a water channel | (the old guard did not go for it) | stopped at the bank, gave up, walked back |
+  | A zombie on a pillar | guard stood under it | gave it up, 16 blocks off |
+  | A phantom above the village | guard stood under it | left alone, 18 blocks off |
+  | Chase speed (zombie 2.4, vindicator 2.6 blocks/s) | 6.7 blocks/s | 2.8 blocks/s |
+  | Rest from 6 health | 20 after 120 s | 28.8 (full) after 90 s |
+  | Night: one watcher killed | 7 asleep, nobody awake after | a sleeper woke to watch |
+  | Five nights with a wave of zombies (5 before, 6 after) | 35 of 35 guards alive at dawn | 15 of 15 alive |
+  | A pen of 3 beds, 2 farmers with bread and a guard, by day | the guard keeps a bed all day; a baby came all the same (this engine's breeding did not wait on the guard's claim) | the guard holds no bed (0 of 20 looks); a baby came |
+  | All guards of the village killed, `refill_seconds = 30` | all back on the next tick | back one by one; none while a zombie stood at the bell |
+
 - The changes are planned in `openspec/changes/`; credits and licences are in [`NOTICE.md`](NOTICE.md).
