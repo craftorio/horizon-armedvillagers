@@ -184,3 +184,11 @@ See the design's last section.
       plain villager in beds facing north, south, east and west (`after-*.png`).
 - [ ] 10.3 Open: the guard that lay on the floor beside its bed in the README shot of the 171 folder was not seen
       again; guards and villagers lie in their beds in the four directions. Not explained.
+
+## 11. Bug fixes of 2026-12-09
+
+- [x] 11.1 The helmet flickered with the top of the head (the owner, dev server): it sat one texel low on our head
+      pivot (design, "Helmet on our head pivot"). `armour::fit_helmet` puts it where vanilla has it; unit tests check
+      that each armour layer lies at least 0.15 texel outside the one under it. Check: BSL shots of leather, chainmail
+      and iron, both faces, all seven types, close and at 10 blocks, before and after
+      (`176-armed-villagers-helmet/`).

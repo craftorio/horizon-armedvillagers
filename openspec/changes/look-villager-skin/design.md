@@ -283,7 +283,18 @@ reference only. These points replace the plan where they differ:
 - **Outer layer under armour (corrects the point above).** Vanilla's chestplate body is 6.2 deep (+-3.1), the coat 6.5
   (+-3.25), so the coat would show through the chestplate's front and back. The chestplate's body is drawn 1.1 times
   deeper (`armour::CHEST_DEPTH`, a z scale in the part's pose), which clears the coat by 0.16 texel. The leggings and
-  the boots lie outside the pants, the helmet outside the hat, the arms outside the sleeves, as they are.
+  the boots lie outside the pants, the arms outside the sleeves, as they are.
+- **Helmet on our head pivot (corrects the point above, 2026-12-09).** The helmet did not lie outside the hat as it
+  was. Our head turns about y 1 (its box -11..-1), vanilla's villager head about y 0 (box -10..0), and vanilla's
+  helmet box (-11..-1, 8 + 2 tall, 10 wide) is cut for vanilla's pivot. Drawn with our head's pose it sat one texel
+  low: its top at -10, on the head's top (-10, the same depth: the flicker the owner saw), and 0.51 under the hat's
+  top (-10.51, so the type layer's hat showed through). `armour::fit_helmet` moves the helmet's head and its parts
+  up by `armour::HEAD_PIVOT` (1 texel) in the head's frame when it is baked: its top is at -11, 1 texel over the
+  head and 0.49 over the hat, its rim 1 texel over the chin, as on vanilla's zombie villager; it turns with the head
+  about our pivot. Nothing is hidden and nothing is raised beyond vanilla's place. The layers, inside out, with
+  their reach from the part's middle (texels): head 4 / top 10, hat 4.51 / 10.51, helmet 5 / 11; body 3 (z),
+  coat 3.25, chestplate 3.41; arm 2, sleeve 2.5, chestplate arm 3; leg 2, pants 2.25, leggings 2.6, boots 3.1
+  (tests in `look/armour_tests.rs`).
 - **Weapon pose.** `pose.rs` has its own weapon pose, in the spirit of vanilla's vindicator and zombie attack pose
   and with angles of our own: the sword low at rest (the arm -0.2 rad, the sword leaning 35 degrees to the ground),
   up and ready in a fight (-1.2 rad, the sword upright, the shield arm forward), and a swing in three beats (wind-up

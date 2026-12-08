@@ -6,6 +6,11 @@
 //! Our clothing has an outer layer (design D5, the coat 0.25 over the body, 6.5 deep). Vanilla's chestplate body is
 //! 6.2 deep, so the coat would show through its front and back and flicker. The chestplate's body is therefore drawn
 //! a tenth deeper ([`CHEST_DEPTH`]); the other pieces lie outside the outer layer as they are.
+//!
+//! Our head turns about y 1 (`model.rs`, the head box -11..-1), vanilla's villager head about y 0 (box -10..0): the
+//! same place in the world. The helmet is cut for vanilla's pivot (its box -11..-1 is one texel above the head),
+//! so drawn with our head's pose it sat one texel low: its top on the head's top, and the hat (0.51 out) through it.
+//! The helmet's head is therefore moved up by [`HEAD_PIVOT`] in its own frame ([`fit_helmet`]), where vanilla has it.
 
 use mod_api::{BlockEntityDrawContext, ClientHost, ModelPart};
 
@@ -26,6 +31,24 @@ pub const LAYERS: [&str; 4] = [
 /// 6.2 deep (+-3.1), the coat 6.5 (+-3.25); +-3.41 clears it by 0.16 texel.
 pub const CHEST_DEPTH: f32 = 1.1;
 
+/// How far our head's pivot is below vanilla's villager head's, in texels (`model.rs`, `pose::REST`).
+pub const HEAD_PIVOT: f32 = 1.0;
+
+/// Puts the helmet's head where vanilla has it on our head: its boxes, and the parts in it, [`HEAD_PIVOT`] higher in
+/// the head's frame. So it turns with the head about our pivot and lies 1 texel above the head's top, 0.49 above
+/// the hat, as on vanilla's zombie villager.
+pub fn fit_helmet(tree: &mut ModelPart) {
+    let Some(head) = tree.get_child_mut("head") else { return };
+    for p in &mut head.polygons {
+        for v in &mut p.vertices {
+            v.pos[1] -= HEAD_PIVOT;
+        }
+    }
+    for (_, child) in head.children_mut() {
+        child.y -= HEAD_PIVOT;
+    }
+}
+
 /// The poses a slot's tree is drawn with: the guard's, with the chestplate's body a little deeper.
 pub fn slot_poses(slot: usize, poses: &Poses) -> Poses {
     let mut p = *poses;
@@ -35,7 +58,8 @@ pub fn slot_poses(slot: usize, poses: &Poses) -> Poses {
     p
 }
 
-/// The four armour trees, baked from the game's layers; an error that names the layer the game has none for.
+/// The four armour trees, baked from the game's layers, the helmet fitted to our head; an error that names the
+/// layer the game has none for.
 pub fn bake(host: &dyn ClientHost) -> Result<[ModelPart; 4], String> {
     let mut trees = Vec::with_capacity(4);
     for name in LAYERS {
@@ -44,6 +68,7 @@ pub fn bake(host: &dyn ClientHost) -> Result<[ModelPart; 4], String> {
                 .ok_or_else(|| format!("the game has no model layer {name}"))?,
         );
     }
+    fit_helmet(&mut trees[0]);
     trees.try_into().map_err(|_| "four armour trees".to_owned())
 }
 
@@ -87,35 +112,5 @@ pub fn draw_kept(trees: &[Kept; 4], poses: &Poses, worn: &Worn, d: &mut dyn Bloc
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::pose::{Frame, REST, pose};
-    use super::*;
-
-    #[test]
-    fn the_four_slots_use_vanillas_zombie_villager_layers() {
-        assert_eq!(LAYERS.len(), 4);
-        for (name, part) in LAYERS.iter().zip(["helmet", "chestplate", "leggings", "boots"]) {
-            assert_eq!(*name, format!("minecraft:zombie_villager#{part}"));
-        }
-    }
-
-    #[test]
-    fn only_the_chestplate_body_is_drawn_deeper() {
-        let p = pose(&Frame::default());
-        for slot in [0, 2, 3] {
-            assert_eq!(slot_poses(slot, &p), p);
-        }
-        let chest = slot_poses(1, &p);
-        assert_eq!(chest.body.z_scale, CHEST_DEPTH);
-        assert_eq!(chest.body.x_scale, 1.0);
-        assert_eq!((chest.head, chest.right_arm), (p.head, p.right_arm));
-    }
-
-    /// The chestplate's body (+-3.1 of vanilla) must clear the coat of the model (design D5) once scaled.
-    #[test]
-    fn the_scaled_chestplate_lies_over_the_coat() {
-        let body_depth = 3.0 + 0.25;
-        assert!(3.1 * CHEST_DEPTH > body_depth + 0.1);
-        assert_eq!(slot_poses(1, &REST).body.z_scale, CHEST_DEPTH);
-    }
-}
+#[path = "armour_tests.rs"]
+mod tests;
