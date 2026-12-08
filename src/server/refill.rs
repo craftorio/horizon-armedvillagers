@@ -1,15 +1,16 @@
 //! New guards for the villages that lack some (`rules::refill`): at once for villagers met for the first time, then
-//! one in place of a lost guard every `[guards] refill_seconds` while no hostile mob is near. A guard is always one
-//! of the village's grown villagers without a job that takes up arms: the mod spawns no villagers.
+//! one in place of a lost guard every `[guards] refill_seconds` while no hostile mob is near. A grown villager of the
+//! village without a job takes up arms when there is one (`rules::refill::plan`); else a new villager steps out where
+//! one of the villagers stands. A villager with a job never becomes a guard.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use mod_api::{LevelRef, ServerHost};
+use mod_api::{LevelRef, ServerHost, SpawnReason};
 
 use super::{Items, Seen, arm, home, remember_village};
 use crate::config::Settings;
-use crate::rules::{self, Village, refill};
+use crate::rules::{self, Village, Villager, refill};
 
 /// When each village of a level last got a guard, by village key.
 type Timers = HashMap<[i32; 3], i64>;
@@ -47,16 +48,21 @@ pub fn run(
             .iter()
             .map(|s| (s.villager.id, s.baby, s.alive, s.profession.as_deref()))
             .collect();
-        let free = refill::recruits(&rows, usize::MAX);
+        let free = refill::recruits(&rows, usize::MAX).len();
         let last = last.get(&village.key).copied();
-        let due = refill::due(missing, fresh, free.len(), last, now, cfg.refill, danger);
+        let due = refill::due(missing, fresh, last, now, cfg.refill, danger);
         kept.insert(village.key, due.start);
-        for id in refill::recruits(&rows, due.fresh + due.convert) {
+        let regular = village.regular.len();
+        let (armed, spawned) = refill::plan(regular, village.guards.len(), free, due.count, &cfg.params);
+        for id in refill::recruits(&rows, armed) {
             if let Some(s) = people.iter().find(|s| s.villager.id == id) {
                 convert(host, village, s, items, cfg);
             }
         }
-        let count = due.fresh + due.convert;
+        for n in 0..spawned {
+            spawn(host, level, village, n, items, cfg);
+        }
+        let count = armed + spawned;
         // the villagers of a village with guards carry the mark, so a village that loses them all waits
         if count > 0 || !village.guards.is_empty() {
             for v in village.regular.iter().filter(|v| !marked(v.id)) {
@@ -81,4 +87,29 @@ fn convert(host: &mut dyn ServerHost, village: &Village, s: &Seen, items: &Items
         ..s.clone()
     };
     arm(host, items, cfg, &guard);
+}
+
+/// A new villager steps out where one of the village's villagers stands, and is armed.
+fn spawn(host: &mut dyn ServerHost, level: LevelRef, village: &Village, n: usize, items: &Items, cfg: &Settings) {
+    let pos = rules::spawn_point(village, n);
+    let Some(e) = level.spawn_mob(host, "minecraft:villager", pos, SpawnReason::Event) else {
+        return;
+    };
+    let _ = e.add_tag(host, rules::GUARD_TAG);
+    remember_village(host, e, village.key);
+    let s = Seen {
+        villager: Villager {
+            id: e.id(),
+            key: Some(village.key),
+            pos,
+        },
+        entity: e,
+        guard: true,
+        baby: false,
+        alive: true,
+        remembered: Some(village.key),
+        profession: None,
+        guarded: false,
+    };
+    arm(host, items, cfg, &s);
 }

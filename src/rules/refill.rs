@@ -4,10 +4,12 @@
 //! comes back one at a time, one every `every` ticks, and only while no hostile mob is near: guards come back over
 //! time, never in the middle of a fight (the owner, 2026-12-08). Before, a dead guard was replaced on the next tick.
 //!
-//! A guard is never made from nothing, and never from a villager with a job: one of the village's living grown
-//! villagers without a profession (or a nitwit) takes up arms. A village of workers only, or with no living
-//! villagers at all, gets no guards until breeding brings villagers without a job (the owner, 2026-12-09). The
-//! count follows the living villagers that are not guards, one guard for every three.
+//! The count follows the living villagers that are not guards: one guard for every three, at most
+//! `max_per_village`; a village with no living villagers gets none. A new guard is a grown villager of the village
+//! without a job (no profession, or a nitwit) when there is one, so the village does not grow; else a new villager
+//! steps out beside the villagers. A villager with a job never becomes a guard (the owner, 2026-12-09, option 1).
+
+use super::{Params, guards_for};
 
 /// The tag of a villager whose village has had guards.
 pub const GUARDED_TAG: &str = "gv:guarded";
@@ -34,53 +36,51 @@ pub fn recruits(people: &[(u32, bool, bool, Option<&str>)], n: usize) -> Vec<u32
 /// The guards a village gets now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Due {
-    /// Guards for villagers met for the first time: they take up arms at once.
-    pub fresh: usize,
-    /// Guards in place of lost ones: at most one each time.
-    pub convert: usize,
+    /// How many new guards it gets now.
+    pub count: usize,
     /// The tick the village's timer counts from after this one.
     pub start: i64,
 }
 
 /// How many new guards a village gets now.
 ///
-/// `missing` is how many guards it lacks (from its living villagers that are not guards); `fresh` is how many of
-/// them its unmarked villagers bring (the guards of villagers met for the first time); `candidates` is how many of
-/// its villagers may become guards (no guard comes without one); `last` is when the village last got a guard (None when the mod has not seen
-/// the village since the game started: the timer starts now, so a restart does not bring guards back at once);
-/// `danger` is true while a hostile mob is near.
-pub fn due(
-    missing: usize,
-    fresh: usize,
-    candidates: usize,
-    last: Option<i64>,
-    now: i64,
-    every: u32,
-    danger: bool,
-) -> Due {
+/// `missing` is how many guards it lacks; `fresh` is how many of them its unmarked villagers bring (the guards of
+/// villagers met for the first time: they come at once); `last` is when the village last got a guard (None when
+/// the mod has not seen the village since the game started: the timer starts now, so a restart does not bring
+/// guards back at once); `danger` is true while a hostile mob is near. Past those, one guard every `every` ticks.
+pub fn due(missing: usize, fresh: usize, last: Option<i64>, now: i64, every: u32, danger: bool) -> Due {
     let start = last.unwrap_or(now);
-    let none = |start| Due {
-        fresh: 0,
-        convert: 0,
-        start,
-    };
     if missing == 0 {
-        return none(now);
+        return Due { count: 0, start: now };
     }
-    let fresh = fresh.min(missing).min(candidates);
+    let fresh = fresh.min(missing);
     if missing == fresh {
         return Due {
-            fresh,
-            convert: 0,
+            count: fresh,
             start: now,
         };
     }
-    let convert = usize::from(candidates > fresh && !danger && now - start >= i64::from(every));
-    Due {
-        fresh,
-        convert,
-        start: if convert > 0 { now } else { start },
+    if danger || now - start < i64::from(every) {
+        return Due { count: fresh, start };
     }
+    Due {
+        count: fresh + 1,
+        start: now,
+    }
+}
+
+/// How `count` new guards are made in a village of `regular` living villagers (not guards) and `guards` guards,
+/// `free` of the villagers without a job: `(armed, spawned)`. Villagers without a job are armed first; each one
+/// armed leaves the village a villager fewer, so only as many are armed as keep the guards within the count of
+/// the villagers left, and the rest are spawned.
+pub fn plan(regular: usize, guards: usize, free: usize, count: usize, p: &Params) -> (usize, usize) {
+    let target = |armed: usize| guards_for(regular - armed, p);
+    let mut armed = 0;
+    while armed < free.min(count) && guards + armed < target(armed + 1) {
+        armed += 1;
+    }
+    let spawned = count.min(target(armed).saturating_sub(guards)).saturating_sub(armed);
+    (armed, spawned)
 }
 
 #[cfg(test)]

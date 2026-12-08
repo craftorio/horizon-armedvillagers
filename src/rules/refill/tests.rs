@@ -3,8 +3,8 @@ use crate::rules::{Params, Village, Villager};
 
 const DAY: u32 = 24_000;
 
-fn n(fresh: usize, convert: usize, start: i64) -> Due {
-    Due { fresh, convert, start }
+fn n(count: usize, start: i64) -> Due {
+    Due { count, start }
 }
 
 /// A guarded village of `people` living villagers and `guards` guards, as the server sees it.
@@ -22,15 +22,79 @@ fn village(people: usize, guards: usize) -> Village {
 
 #[test]
 fn a_new_village_gets_all_its_guards_at_once() {
-    assert_eq!(due(3, 3, 5, None, 100, DAY, false), n(3, 0, 100));
-    assert_eq!(due(3, 5, 5, None, 100, DAY, true), n(3, 0, 100));
+    assert_eq!(due(3, 3, None, 100, DAY, false), n(3, 100));
+    assert_eq!(due(3, 5, None, 100, DAY, true), n(3, 100));
 }
 
 #[test]
-fn a_new_village_of_workers_gets_no_guards() {
-    assert_eq!(due(3, 3, 0, None, 100, DAY, false), n(0, 0, 100));
-    // one villager without a job: one guard now, the rest wait for more
-    assert_eq!(due(3, 3, 1, None, 100, DAY, false), n(1, 0, 100));
+fn villagers_met_later_bring_their_guards_and_the_lost_ones_wait() {
+    assert_eq!(due(2, 1, Some(0), 100, DAY, false), n(1, 0));
+    assert_eq!(due(1, 0, Some(0), DAY as i64, DAY, false), n(1, DAY as i64));
+}
+
+#[test]
+fn a_village_that_lost_guards_gets_one_a_day_and_none_in_a_fight() {
+    assert_eq!(due(2, 0, None, 1000, DAY, false), n(0, 1000));
+    assert_eq!(due(2, 0, Some(1000), 24_999, DAY, false), n(0, 1000));
+    assert_eq!(due(2, 0, Some(1000), 25_000, DAY, false), n(1, 25_000));
+    assert_eq!(due(2, 0, Some(1000), 30_000, DAY, true), n(0, 1000));
+    assert_eq!(due(2, 0, Some(1000), 30_020, DAY, false), n(1, 30_020));
+}
+
+#[test]
+fn a_full_village_keeps_its_timer_fresh() {
+    assert_eq!(due(0, 0, Some(0), 90_000, DAY, false), n(0, 90_000));
+    assert_eq!(due(1, 0, Some(90_000), 90_020, DAY, false), n(0, 90_000));
+}
+
+#[test]
+fn a_village_with_no_living_villagers_gets_no_guards() {
+    let p = Params::default();
+    assert_eq!(village(0, 0).missing(&p), 0);
+    assert_eq!(due(0, 0, Some(0), 10 * DAY as i64, DAY, false).count, 0);
+    assert_eq!(plan(0, 0, 0, 0, &p), (0, 0));
+    // only guards left: no new ones either
+    assert_eq!(village(0, 2).missing(&p), 0);
+}
+
+#[test]
+fn three_villagers_and_no_guards_get_one_after_the_interval() {
+    let p = Params::default();
+    let v = village(3, 0);
+    assert_eq!(v.missing(&p), 1);
+    assert_eq!(due(1, 0, Some(0), 100, DAY, false).count, 0);
+    let d = due(1, 0, Some(0), DAY as i64, DAY, false);
+    // three workers: a new villager is spawned
+    assert_eq!(plan(3, 0, 0, d.count, &p), (0, 1));
+}
+
+#[test]
+fn a_villager_without_a_job_is_armed_first() {
+    let p = Params::default();
+    // three villagers, one without a job: it takes up arms, none is spawned
+    assert_eq!(plan(3, 0, 1, 1, &p), (1, 0));
+    // four villagers without a job: arming one leaves three, which need one guard; no more
+    assert_eq!(plan(4, 0, 4, 2, &p), (1, 0));
+    // six villagers, two free: arming both leaves four, which still want two guards
+    assert_eq!(plan(6, 0, 2, 2, &p), (2, 0));
+    // seven villagers, one free: arming it leaves six, which want two guards; the second is spawned
+    assert_eq!(plan(7, 0, 1, 3, &p), (1, 1));
+}
+
+#[test]
+fn a_village_has_at_most_six_guards_whatever_its_size() {
+    let p = Params::default();
+    for (people, want) in [(3, 1), (18, 6), (30, 6)] {
+        let v = village(people, 0);
+        assert_eq!(v.missing(&p), want);
+        let d = due(v.missing(&p), v.missing(&p), None, 0, DAY, false);
+        let (armed, spawned) = plan(people, 0, 0, d.count, &p);
+        assert_eq!(armed + spawned, want, "{people} villagers");
+    }
+    // a village at the cap, or past it, gets none
+    assert_eq!(village(30, 6).missing(&p), 0);
+    assert_eq!(village(30, 8).missing(&p), 0);
+    assert_eq!(plan(30, 6, 3, 1, &p), (0, 0));
 }
 
 #[test]
@@ -52,68 +116,6 @@ fn a_worker_never_becomes_a_guard() {
     // a nitwit first, then the lowest id; never the farmer, the baby or the dead one
     assert_eq!(recruits(&mixed, 9), vec![9, 5, 7]);
     assert_eq!(recruits(&mixed, 1), vec![9]);
-}
-
-#[test]
-fn villagers_met_later_bring_their_guards_and_the_lost_ones_wait() {
-    // 2 short, 1 of them for villagers that came in as their chunk loaded
-    assert_eq!(due(2, 1, 2, Some(0), 100, DAY, false), n(1, 0, 0));
-    assert_eq!(due(1, 0, 1, Some(0), DAY as i64, DAY, false), n(0, 1, DAY as i64));
-}
-
-#[test]
-fn a_village_that_lost_guards_gets_one_a_day_and_none_in_a_fight() {
-    // the timer starts when the mod first sees the village short
-    let t = due(2, 0, 2, None, 1000, DAY, false);
-    assert_eq!(t, n(0, 0, 1000));
-    assert_eq!(due(2, 0, 2, Some(1000), 24_999, DAY, false), n(0, 0, 1000));
-    // a day later: one guard, and the timer starts over
-    assert_eq!(due(2, 0, 2, Some(1000), 25_000, DAY, false), n(0, 1, 25_000));
-    // a hostile near: it waits, the timer keeps its start
-    assert_eq!(due(2, 0, 2, Some(1000), 30_000, DAY, true), n(0, 0, 1000));
-    assert_eq!(due(2, 0, 2, Some(1000), 30_020, DAY, false), n(0, 1, 30_020));
-}
-
-#[test]
-fn a_full_village_keeps_its_timer_fresh() {
-    // a village with all its guards: a guard lost later waits a whole day
-    assert_eq!(due(0, 0, 3, Some(0), 90_000, DAY, false), n(0, 0, 90_000));
-    assert_eq!(due(1, 0, 3, Some(90_000), 90_020, DAY, false), n(0, 0, 90_000));
-}
-
-#[test]
-fn a_village_with_no_living_villagers_gets_no_guards() {
-    let p = Params::default();
-    let empty = village(0, 0);
-    assert_eq!(empty.missing(&p), 0);
-    assert_eq!(
-        due(empty.missing(&p), 0, 0, Some(0), 10 * DAY as i64, DAY, false),
-        n(0, 0, 10 * DAY as i64)
-    );
-    // only guards left: no new ones either
-    assert_eq!(village(0, 2).missing(&p), 0);
-}
-
-#[test]
-fn three_villagers_and_no_guards_get_one_after_the_interval() {
-    let p = Params::default();
-    let v = village(3, 0);
-    assert_eq!(v.missing(&p), 1);
-    assert_eq!(due(v.missing(&p), 0, 1, Some(0), 100, DAY, false), n(0, 0, 0));
-    assert_eq!(
-        due(v.missing(&p), 0, 1, Some(0), DAY as i64, DAY, false),
-        n(0, 1, DAY as i64)
-    );
-}
-
-#[test]
-fn with_no_villager_free_to_take_up_arms_no_guard_comes() {
-    // three farmers: the timer runs, but nobody becomes a guard until a villager without a job is there
-    assert_eq!(due(1, 0, 0, Some(0), 5 * DAY as i64, DAY, false), n(0, 0, 0));
-    assert_eq!(
-        due(1, 0, 1, Some(0), 5 * DAY as i64, DAY, false),
-        n(0, 1, 5 * DAY as i64)
-    );
 }
 
 #[test]

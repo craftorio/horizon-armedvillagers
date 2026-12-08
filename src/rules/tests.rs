@@ -275,3 +275,14 @@ fn grouping_creates_expected_guard_shortage() {
     assert_eq!(villages.len(), 1);
     assert_eq!(villages[0].missing(&Params::default()), 3);
 }
+
+#[test]
+fn a_new_guard_stands_where_a_villager_stands() {
+    let mut village = Village::new([0, 64, 0], true);
+    assert_eq!(spawn_point(&village, 0), village.centre());
+    village.add(v(1, None, [4.0, 64.0, 0.0]));
+    village.add(v(2, None, [-4.0, 70.0, 2.0]));
+    assert_eq!(spawn_point(&village, 0), [4.0, 64.0, 0.0]);
+    assert_eq!(spawn_point(&village, 1), [-4.0, 70.0, 2.0]);
+    assert_eq!(spawn_point(&village, 2), [4.0, 64.0, 0.0]);
+}

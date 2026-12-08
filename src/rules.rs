@@ -316,5 +316,14 @@ pub fn group_villages(
     villages
 }
 
+/// Where the `n`th new guard of a village stands: where one of its villagers stands (a place a villager fits, in a
+/// house or on a street), turning through them; the centre for a village with nobody.
+pub fn spawn_point(village: &Village, n: usize) -> [f64; 3] {
+    if village.regular.is_empty() {
+        return village.centre();
+    }
+    village.regular[n % village.regular.len()].pos
+}
+
 #[cfg(test)]
 mod tests;

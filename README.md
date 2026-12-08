@@ -32,8 +32,8 @@ sleep at night, to wake when a monster comes and to stand together when a villag
 ## At a glance
 
 - **One guard for every three villagers**, with an iron sword or an iron axe; every second guard carries a shield
-  too. Guards are villagers without a job that take up arms; a lost guard is replaced later, one a day, never in
-  the middle of a fight, and guards keep no beds, so the village still breeds.
+  too. A lost guard is replaced later, one a day, never in the middle of a fight; a villager with a job never
+  becomes a guard, and guards keep no beds.
 - **A look of its own**: a coat in the colour of the village's land, grey shoulder pads, a bald head with or without
   an eye patch. At most four guards in ten wear armour, only some of the pieces, as vanilla's zombies do, of leather
   in the coat's colour, chainmail or iron.
@@ -78,13 +78,15 @@ Each level tick the mod surveys the villagers and groups the ones that stand nea
 gets `ceil(villagers / 3)` guards, counted from its living villagers that are not guards: four villagers get two,
 nine get three, and no village gets more than six. The ratio and the cap are settings.
 
-- **Who becomes a guard.** Only a grown villager without a job (no profession yet, or a nitwit) takes up arms; a
-  villager with a profession never does. The mod spawns no villagers. A village of workers only has no guards until
-  its villagers breed and a child grows up without a job; a village with no living villagers gets none at all.
-- **Arming.** A guard is the same villager with a mod tag, an iron sword or axe and, in every second case, a shield.
-- **Coming back.** A village the mod meets for the first time arms its guards at once, as far as it has villagers
-  without a job. Once it has guards, a guard it loses is not replaced at once: one more villager takes up arms each
-  game day (20 minutes), and only while no monster is near.
+- **Who becomes a guard.** A grown villager of the village without a job (no profession yet, or a nitwit) takes
+  up arms when there is one, so the village does not grow; otherwise a new villager steps out where one of the
+  villagers stands. A villager with a profession never becomes a guard. A village with no living villagers gets no
+  guards at all.
+- **Arming.** A guard is a persistent villager with a mod tag, an iron sword or axe and, in every second case, a
+  shield.
+- **Coming back.** A village the mod meets for the first time gets all its guards at once. Once it has guards, a
+  guard it loses is not replaced at once: the village gets one new guard each game day (20 minutes), and only while
+  no monster is near.
 - **No bed of its own.** The beds are the villagers': a bed a guard kept would be taken from a villager without
   one, and by vanilla's rule villagers breed only when a free bed is near for the baby. So by day a guard lets go of
   any bed it claimed. At night it may sleep in a bed that no villager holds (a villager's bed is never free to
@@ -242,7 +244,7 @@ stay. The default file is [`examples/armed_villagers.toml`](examples/armed_villa
 | `[guards] max_per_village` | `6` | The most guards a village gets; one with more keeps them, but gets no new ones. |
 | `[guards] village_radius` | `32.0` | How far a guard may be from the villagers of its village, in blocks. |
 | `[guards] breed_radius` | `5.0` | A baby born this close to a guard becomes a guard. |
-| `[guards] refill_seconds` | `1200` | A village that lost guards arms one more villager without a job this often (a game day), while no monster is near. |
+| `[guards] refill_seconds` | `1200` | A village that lost guards gets one new guard this often (a game day), while no monster is near. |
 | `[guards] speed_bonus` | `0.0` | Extra walking speed of a guard, on top of a villager's own 0.5. |
 | `[guards] chase_speed` | `0.5` | Speed multiplier while a guard runs to its target: about 2.7 blocks/s, a vindicator's charge. |
 | `[home] radius`, `margin` | `32.0`, `8.0` | The village area round its centre, and the margin outside it in which a monster still counts. |
@@ -354,6 +356,8 @@ and the vanilla villager textures are drawn by name and not shipped.
   | Night: one watcher killed | 7 asleep, nobody awake after | a sleeper woke to watch |
   | Five nights with a wave of zombies (5 before, 6 after) | 35 of 35 guards alive at dawn | 15 of 15 alive |
   | A pen of 3 beds, 2 farmers with bread and a guard, by day | the guard keeps a bed all day; a baby came all the same (this engine's breeding did not wait on the guard's claim) | the guard holds no bed (0 of 20 looks); a baby came |
+  | A new village of 6 farmers / 24 farmers / 2 farmers and a nitwit | - | 2 guards spawned / 6 (the cap) / the nitwit armed; no farmer ever armed |
+  | A village whose villagers are all dead | - | no guard comes back |
   | All guards of the village killed, `refill_seconds = 30` | all back on the next tick | back one by one; none while a zombie stood at the bell |
 
 - The changes are planned in `openspec/changes/`; credits and licences are in [`NOTICE.md`](NOTICE.md).
