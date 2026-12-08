@@ -1,0 +1,158 @@
+//! A guard in a fight: its stats, its blow and its chase. The numbers are in `rules::combat`.
+//!
+//! - **Stats.** The walking speed bonus (a permanent modifier with our id), the max health and the knockback are
+//!   written again only when the config changes.
+//! - **Blow.** A villager has no attack-damage attribute, so its blow is the sword's damage alone. The hit hook
+//!   (`living_incoming_damage`) adds the config's bonus to each blow a guard deals.
+//! - **Chase.** A guard is a villager, and the villager brain flees from a hostile mob near it (its panic
+//!   activity) and walks away after each hit. That fights the melee goal, which walks to the target: the guard ran
+//!   in circles and was bitten from behind. The level tick runs after the mobs, so a path to the target set here is
+//!   the one the guard follows on its next tick, whatever the brain chose.
+
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+use mod_api::{AttributeModifier, AttributeOperation, Identifier, LevelRef, ModifierLifetime, ServerHost};
+
+use super::Seen;
+use crate::config::Settings;
+use crate::rules::combat;
+
+const SPEED_ID: &str = "armed_villagers:speed";
+
+/// What the hit hook needs of each guard: its blow bonus.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Blow {
+    bonus: f64,
+}
+
+/// A value for each guard of each level, by entity id.
+type ByLevel<T> = HashMap<LevelRef, HashMap<u32, T>>;
+
+/// The guards of each level by entity id, for the hit hook; each level tick replaces its level's.
+static BLOWS: Mutex<Option<ByLevel<Blow>>> = Mutex::new(None);
+
+/// What was last written on each guard of each level: the config numbers it used.
+static APPLIED: Mutex<Option<ByLevel<[u64; 3]>>> = Mutex::new(None);
+
+/// The hit hook: a blow a guard deals gets its bonus.
+pub fn hit(event: &mut mod_api::LivingIncomingDamageEvent<'_>) {
+    let Ok(attacker) = u32::try_from(event.source.causing) else {
+        return;
+    };
+    // a melee blow only: the attacker is the direct cause
+    if event.source.direct != event.source.causing {
+        return;
+    }
+    let blow = BLOWS
+        .lock()
+        .ok()
+        .and_then(|b| b.as_ref()?.values().find_map(|l| l.get(&attacker).copied()));
+    let Some(blow) = blow else {
+        return;
+    };
+    let base = event.container.new_damage();
+    event.container.set_new_damage(combat::blow(base, blow.bonus));
+}
+
+fn modifier(id: &str, amount: f64, operation: AttributeOperation) -> Option<AttributeModifier> {
+    Some(AttributeModifier::new(Identifier::parse(id).ok()?, amount, operation))
+}
+
+/// Writes `amount` as our modifier `id` on `attribute`, or takes it off for 0.
+fn put(
+    host: &mut dyn ServerHost,
+    living: mod_api::LivingRef,
+    attribute: &str,
+    id: &str,
+    amount: f64,
+    op: AttributeOperation,
+) {
+    if amount == 0.0 {
+        if let Ok(id) = Identifier::parse(id) {
+            let _ = living.remove_attribute_modifier(host, attribute, &id);
+        }
+        return;
+    }
+    if let Some(m) = modifier(id, amount, op) {
+        let _ = living.replace_attribute_modifier(host, attribute, m, ModifierLifetime::Permanent);
+    }
+}
+
+/// Sets the speed, the max health and the knockback of `guard`, keeping its share of health.
+fn stats(host: &mut dyn ServerHost, guard: &Seen, cfg: &Settings) {
+    let Some(living) = host.living(guard.entity) else {
+        return;
+    };
+    let (health, old_max) = (living.health(host), living.max_health(host));
+    put(
+        host,
+        living,
+        "minecraft:movement_speed",
+        SPEED_ID,
+        cfg.guard_speed,
+        AttributeOperation::AddValue,
+    );
+    let _ = living.set_attribute_base(host, "minecraft:max_health", cfg.max_health);
+    let _ = living.set_attribute_base(host, "minecraft:attack_knockback", cfg.knockback);
+    if let (Some(health), Some(old_max), Some(new_max)) = (health, old_max, living.max_health(host))
+        && old_max != new_max
+    {
+        let _ = living.set_health(host, combat::kept_health(health, old_max, new_max));
+    }
+}
+
+/// Runs to the guard's target: the path set here is the one the guard follows next tick.
+fn chase(host: &mut dyn ServerHost, guard: &Seen, cfg: &Settings) {
+    let Some(mob) = host.mob(guard.entity) else { return };
+    if host
+        .living(guard.entity)
+        .and_then(|l| l.is_sleeping(host))
+        .unwrap_or(false)
+    {
+        return;
+    }
+    let Some(target) = mob.target(host) else { return };
+    if target.health(host).unwrap_or(0.0) <= 0.0 {
+        return;
+    }
+    let Some(at) = target.entity().position(host) else {
+        return;
+    };
+    if crate::rules::distance(at, guard.villager.pos) > cfg.params.village_radius + 16.0 {
+        return;
+    }
+    let _ = mob.move_to(host, at, cfg.chase_speed);
+}
+
+/// One level tick for the guards of `level`.
+pub fn run(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], cfg: &Settings) {
+    let key = [cfg.guard_speed, cfg.max_health, cfg.knockback].map(f64::to_bits);
+    let mut blows = HashMap::new();
+    let mut applied = APPLIED
+        .lock()
+        .ok()
+        .and_then(|mut a| a.as_mut().and_then(|a| a.remove(&level)))
+        .unwrap_or_default();
+    let mut kept = HashMap::new();
+    for guard in seen.iter().filter(|s| s.guard && s.alive && !s.baby) {
+        let id = guard.villager.id;
+        if applied.remove(&id) != Some(key) {
+            stats(host, guard, cfg);
+        }
+        kept.insert(id, key);
+        chase(host, guard, cfg);
+        blows.insert(
+            id,
+            Blow {
+                bonus: cfg.attack_bonus,
+            },
+        );
+    }
+    if let Ok(mut a) = APPLIED.lock() {
+        a.get_or_insert_with(HashMap::new).insert(level, kept);
+    }
+    if let Ok(mut b) = BLOWS.lock() {
+        b.get_or_insert_with(HashMap::new).insert(level, blows);
+    }
+}

@@ -6,6 +6,7 @@
 
 pub mod armour;
 pub mod care;
+pub mod combat;
 pub mod sleep;
 
 /// The numbers of village grouping, from the config. The ratio is `guards` guards for every `villagers` villagers

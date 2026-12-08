@@ -2,8 +2,9 @@
 
 use mod_api::{
     self, ClientHost, ClientTickPostEvent, Config, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, ConsoleLevel,
-    Flow, Hooks, HostSide, LevelRandomHost, LevelTickPostEvent, LivingDamagePostEvent, RegisterConfigsEvent,
-    RegisterEntityLayersEvent, Registrar, RegistrationContext, RenderLivingPreEvent, RenderWornEquipmentEvent,
+    Flow, Hooks, HostSide, LevelRandomHost, LevelTickPostEvent, LivingDamagePostEvent, LivingIncomingDamageEvent,
+    RegisterConfigsEvent, RegisterEntityLayersEvent, Registrar, RegistrationContext, RenderLivingPreEvent,
+    RenderWornEquipmentEvent,
 };
 
 use crate::config;
@@ -49,6 +50,16 @@ impl Hooks for GuardMod {
 
     fn config_reloading(&self, host: HostSide, event: &mut ConfigReloadingEvent<'_>) {
         take_config(host, event.config);
+    }
+
+    /// A guard's blow: the sword's damage, the config's bonus and the level's share.
+    fn living_incoming_damage(
+        &self,
+        _level: &mut dyn LevelRandomHost,
+        event: &mut LivingIncomingDamageEvent<'_>,
+    ) -> Flow {
+        server::guard_blow(event);
+        Flow::Continue
     }
 
     /// Only listens: the hit is queued, and the next level tick (which may write) answers it.

@@ -18,6 +18,7 @@ use crate::rules::{self, Villager};
 
 mod alert;
 mod care;
+mod combat;
 mod sleep;
 
 /// Item keys are resolved once at registration, then reused every tick.
@@ -134,19 +135,8 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, cfg: &Settings, s: &Se
         let _ = living.set_equipment(host, EquipmentSlot::OffHand, ItemStack::new(items.shield, 1));
     }
 
-    // A guard outruns a farmer and can see across its village. The modifier is
-    // permanent and unique by id, so re-arming never stacks it.
-    let speed = mod_api::AttributeModifier::new(
-        mod_api::Identifier::parse("armed_villagers:speed").unwrap(),
-        cfg.guard_speed,
-        mod_api::AttributeOperation::AddValue,
-    );
-    let _ = living.add_attribute_modifier(
-        host,
-        "minecraft:movement_speed",
-        speed,
-        mod_api::ModifierLifetime::Permanent,
-    );
+    // A guard can see across its village. The modifier is permanent and unique by id, so re-arming never stacks
+    // it. The speed and the health are `combat`'s.
     let reach = mod_api::AttributeModifier::new(
         mod_api::Identifier::parse("armed_villagers:reach").unwrap(),
         cfg.params.village_radius,
@@ -236,6 +226,7 @@ pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef)
     sleep::run(host, level, &seen, &cfg);
     alert::run(host, level, &seen, &cfg);
     care::run(host, level, &seen, &cfg);
+    combat::run(host, level, &seen, &cfg);
 
     // A baby born near a guard grows into one.
     let guards_near: Vec<[f64; 3]> = seen
@@ -328,6 +319,11 @@ pub(crate) fn register(r: &mut dyn Registrar) {
         heart: r.particle_key("minecraft:heart"),
         spark: r.particle_key("minecraft:happy_villager"),
     });
+}
+
+/// `living_incoming_damage`: a guard's blow gets its bonus.
+pub(crate) fn guard_blow(event: &mut mod_api::LivingIncomingDamageEvent<'_>) {
+    combat::hit(event);
 }
 
 /// `living_damage_post`: queues a hit for the alert of the next level tick.

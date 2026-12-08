@@ -9,10 +9,20 @@ villagers = 3
 village_radius = 32.0
 # a baby born this close to a guard becomes a guard when it grows up, in blocks
 breed_radius = 5.0
-# extra walking speed of a guard (a villager's own is 0.5)
-speed_bonus = 0.62
-# speed multiplier while a guard runs to its target
-chase_speed = 1.5
+# extra walking speed of a guard, added to a villager's own 0.5; 0 walks at a villager's pace
+speed_bonus = 0.0
+# the speed multiplier while a guard runs to its target: 0.5 x 0.9 = 0.45, about twice a zombie's 0.23 (a
+# vindicator's is 0.35); a guard runs only while it has a target
+chase_speed = 0.9
+
+[combat]
+# a guard's max health: a vindicator's 24 (a villager's is 20)
+max_health = 24.0
+# added to each blow of a guard, on top of its iron sword's 5 (a villager has no attack damage of its own): a blow
+# of 8 kills a zombie in three hits, as a vindicator's axe does in two
+attack_bonus = 3.0
+# the extra push of a guard's blow (a villager's is 0, a ravager's 1.5)
+knockback = 0.5
 
 [alert]
 # when a villager is hurt by a mob or a player, the guards of its village within this many blocks of it attack

@@ -22,6 +22,12 @@ pub struct Settings {
     pub breed_radius: f64,
     pub guard_speed: f64,
     pub chase_speed: f64,
+    /// A guard's max health (a villager's is 20).
+    pub max_health: f64,
+    /// Added to each blow of a guard, on top of its sword.
+    pub attack_bonus: f64,
+    /// A guard's attack knockback (a villager's is 0).
+    pub knockback: f64,
     pub alert_range: f64,
     pub wake_radius: f64,
     pub hostile_species: Vec<String>,
@@ -88,6 +94,9 @@ impl Settings {
             breed_radius: number(f, d, "guards", "breed_radius", 0.0, 64.0)?,
             guard_speed: number(f, d, "guards", "speed_bonus", 0.0, 2.0)?,
             chase_speed: number(f, d, "guards", "chase_speed", 0.1, 4.0)?,
+            max_health: number(f, d, "combat", "max_health", 1.0, 1024.0)?,
+            attack_bonus: number(f, d, "combat", "attack_bonus", 0.0, 100.0)?,
+            knockback: number(f, d, "combat", "knockback", 0.0, 5.0)?,
             alert_range: number(f, d, "alert", "range", 0.0, 128.0)?,
             wake_radius: number(f, d, "sleep", "wake_radius", 0.0, 128.0)?,
             hostile_species: species,
