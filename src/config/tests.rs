@@ -17,6 +17,7 @@ fn the_default_is_the_plan() {
     assert_eq!((s.breed_radius, s.guard_speed, s.chase_speed), (5.0, 0.0, 0.9));
     assert_eq!((s.max_health, s.attack_bonus, s.knockback), (24.0, 3.0, 0.5));
     assert!(s.shield);
+    assert_eq!(s.levels, crate::rules::combat::LevelParams::default());
     assert!(s.hostile_species.contains(&"minecraft:zombie".to_owned()));
     assert!(!s.hostile_species.contains(&"minecraft:creeper".to_owned()));
 }
@@ -64,4 +65,12 @@ fn a_bad_file_is_refused_with_the_reason() {
 fn a_bad_file_keeps_the_settings_in_force() {
     assert!(load("[guards]\nvillagers = 0\n").is_err());
     assert_eq!(settings().params.villagers, 3);
+}
+
+#[test]
+fn a_bad_level_mode_or_band_is_refused() {
+    assert!(Settings::parse("[levels]\nmode = \"always\"\n").is_err());
+    assert!(Settings::parse("[levels]\nmin = 10\nmax = 5\n").is_err());
+    let s = Settings::parse("[levels]\nmode = \"off\"\n").unwrap();
+    assert_eq!(s.levels.mode, crate::rules::combat::LevelMode::Off);
 }

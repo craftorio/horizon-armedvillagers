@@ -137,7 +137,7 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, cfg: &Settings, s: &Se
     }
 
     // A guard can see across its village. The modifier is permanent and unique by id, so re-arming never stacks
-    // it. The speed and the health are `combat`'s.
+    // it. The speed, the health and the level's stats are `combat`'s.
     let reach = mod_api::AttributeModifier::new(
         mod_api::Identifier::parse("armed_villagers:reach").unwrap(),
         cfg.params.village_radius,
@@ -308,8 +308,10 @@ pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef)
     }
 }
 
-/// Resolves the item and particle keys the guards use, once at registration.
-pub(crate) fn register(r: &mut dyn Registrar) {
+/// Resolves the item and particle keys the guards use, once at registration, and notes whether Craftorio Ascension
+/// is loaded (guard levels follow its hostile mobs' when `[levels] mode` is `auto`).
+pub(crate) fn register(r: &mut dyn Registrar, ascension: bool) {
+    combat::set_ascension(ascension);
     let _ = ITEMS.set(Items {
         sword: r.item_key(rules::SWORD),
         shield: r.item_key(rules::SHIELD),
@@ -322,7 +324,8 @@ pub(crate) fn register(r: &mut dyn Registrar) {
     });
 }
 
-/// `living_incoming_damage`: a guard with a shield may block the hit; a guard's blow gets its bonus.
+/// `living_incoming_damage`: a guard with a shield may block the hit; a guard's blow gets its bonus and its
+/// level's share.
 pub(crate) fn guard_blow(event: &mut mod_api::LivingIncomingDamageEvent<'_>) {
     combat::hit(event);
 }

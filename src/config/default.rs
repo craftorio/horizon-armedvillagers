@@ -29,6 +29,20 @@ knockback = 0.5
 # a guard with a shield blocks blows from its front, except for half a second after its own swing
 shield = true
 
+[levels]
+# guards of a far village are stronger, as Craftorio Ascension makes far hostile mobs stronger. "auto": only when
+# Craftorio Ascension is loaded; "distance": always; "off": never
+mode = "auto"
+# the level is min + one for each this many blocks from the world spawn, at most max (Ascension's distance rule)
+blocks_per_level = 128.0
+min = 1
+max = 60
+# what each level adds, as Ascension adds to a hostile mob: a share of the max health, a share of the blow, and
+# armour points
+health_per_level = 0.04
+damage_per_level = 0.03
+armour_per_level = 0.08
+
 [alert]
 # when a villager is hurt by a mob or a player, the guards of its village within this many blocks of it attack
 # the attacker (0 turns it off)

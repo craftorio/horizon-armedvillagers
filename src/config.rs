@@ -6,6 +6,7 @@ use std::sync::RwLock;
 use crate::rules::Params;
 use crate::rules::armour::ArmourChances;
 use crate::rules::care::CareParams;
+use crate::rules::combat::{LevelMode, LevelParams};
 
 /// The file's name. A `Server` config: read by the side that runs the world.
 pub const FILE: &str = "armed_villagers.toml";
@@ -30,6 +31,8 @@ pub struct Settings {
     pub knockback: f64,
     /// A guard with a shield blocks blows from its front.
     pub shield: bool,
+    /// Guard levels from the distance to the world spawn.
+    pub levels: LevelParams,
     pub alert_range: f64,
     pub wake_radius: f64,
     pub hostile_species: Vec<String>,
@@ -79,6 +82,28 @@ fn texts(file: &Table, defaults: &Table, section: &str, key: &str) -> Result<Vec
     }
 }
 
+fn levels(f: &Table, d: &Table) -> Result<LevelParams, String> {
+    let mode = value(f, d, "levels", "mode")?;
+    let mode = mode
+        .as_str()
+        .and_then(LevelMode::parse)
+        .ok_or("[levels] mode must be \"auto\", \"distance\" or \"off\"")?;
+    let min = count(f, d, "levels", "min", 0, 1000)?;
+    let max = count(f, d, "levels", "max", 0, 1000)?;
+    if max < min {
+        return Err("[levels] max must not be below min".to_owned());
+    }
+    Ok(LevelParams {
+        mode,
+        blocks_per_level: number(f, d, "levels", "blocks_per_level", 1.0, 100_000.0)?,
+        min,
+        max,
+        health: number(f, d, "levels", "health_per_level", 0.0, 1.0)?,
+        damage: number(f, d, "levels", "damage_per_level", 0.0, 1.0)?,
+        armour: number(f, d, "levels", "armour_per_level", 0.0, 5.0)?,
+    })
+}
+
 impl Settings {
     /// The settings of `text`, a TOML file as [`DEFAULT`]: a key it lacks keeps its default.
     pub fn parse(text: &str) -> Result<Self, String> {
@@ -102,6 +127,7 @@ impl Settings {
             shield: value(f, d, "combat", "shield")?
                 .as_bool()
                 .ok_or("[combat] shield must be true or false")?,
+            levels: levels(f, d)?,
             alert_range: number(f, d, "alert", "range", 0.0, 128.0)?,
             wake_radius: number(f, d, "sleep", "wake_radius", 0.0, 128.0)?,
             hostile_species: species,

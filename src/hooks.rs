@@ -11,6 +11,9 @@ use crate::config;
 use crate::look;
 use crate::server;
 
+/// Craftorio Ascension's mod id: with it loaded, guards get levels (`[levels] mode = "auto"`).
+const ASCENSION: &str = "craftorio_ascension";
+
 /// Takes one of this mod's configs. A file that does not parse is logged, and the settings from before stay.
 fn take_config(host: HostSide, file: &mod_api::ConfigFile) {
     if file.mod_id != config::NAMESPACE {
@@ -34,8 +37,8 @@ pub struct GuardMod;
 
 #[mod_api::horizon_mod]
 impl Hooks for GuardMod {
-    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
-        server::register(r);
+    fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
+        server::register(r, cx.mods().get(ASCENSION).is_some());
     }
 
     fn register_configs(&self, _host: HostSide, event: &mut RegisterConfigsEvent<'_>) {

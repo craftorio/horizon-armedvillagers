@@ -1,9 +1,9 @@
 //! A guard in a fight: its stats, its blow, its job and its chase. The numbers are in `rules::combat`.
 //!
-//! - **Stats.** The walking speed bonus (a permanent modifier with our id), the max health and the knockback are
-//!   written again only when the config changes.
+//! - **Stats.** The walking speed bonus, the max health and the level's health and armour are set as permanent
+//!   modifiers with our ids, written again only when the guard's level or the config changes.
 //! - **Blow.** A villager has no attack-damage attribute, so its blow is the sword's damage alone. The hit hook
-//!   (`living_incoming_damage`) adds the config's bonus to each blow a guard deals.
+//!   (`living_incoming_damage`) adds the config's bonus and the level's share to each blow a guard deals.
 //! - **No job.** A guard is a nitwit: it never takes a job site, so it never becomes a farmer or a smith, and the
 //!   client never draws a profession under the guard look.
 //! - **Shield.** `shield`: a guard with a shield blocks blows from its front.
@@ -23,11 +23,13 @@ use crate::rules::combat;
 
 const NITWIT: &str = "minecraft:nitwit";
 const SPEED_ID: &str = "armed_villagers:speed";
+const LEVEL_ID: &str = "armed_villagers:level";
 
-/// What the hit hook needs of each guard: its blow bonus.
+/// What the hit hook needs of each guard: its blow bonus and its level's share.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Blow {
     bonus: f64,
+    level: f64,
 }
 
 /// A value for each guard of each level, by entity id.
@@ -36,10 +38,23 @@ type ByLevel<T> = HashMap<LevelRef, HashMap<u32, T>>;
 /// The guards of each level by entity id, for the hit hook; each level tick replaces its level's.
 static BLOWS: Mutex<Option<ByLevel<Blow>>> = Mutex::new(None);
 
-/// What was last written on each guard of each level: the config numbers it used.
-static APPLIED: Mutex<Option<ByLevel<[u64; 3]>>> = Mutex::new(None);
+/// What was last written on each guard of each level: its level and the config numbers it used.
+static APPLIED: Mutex<Option<ByLevel<[u64; 6]>>> = Mutex::new(None);
 
-/// The hit hook: a guard with a shield may block the hit; a blow a guard deals gets its bonus.
+/// Whether Craftorio Ascension is loaded, read once at registration.
+static ASCENSION: Mutex<bool> = Mutex::new(false);
+
+pub fn set_ascension(loaded: bool) {
+    if let Ok(mut a) = ASCENSION.lock() {
+        *a = loaded;
+    }
+}
+
+fn ascension() -> bool {
+    ASCENSION.lock().map(|a| *a).unwrap_or(false)
+}
+
+/// The hit hook: a guard with a shield may block the hit; a blow a guard deals gets its bonus and its level's share.
 pub fn hit(event: &mut mod_api::LivingIncomingDamageEvent<'_>) {
     super::shield::incoming(event.entity, event);
     let Ok(attacker) = u32::try_from(event.source.causing) else {
@@ -58,7 +73,9 @@ pub fn hit(event: &mut mod_api::LivingIncomingDamageEvent<'_>) {
     };
     super::shield::swung(attacker);
     let base = event.container.new_damage();
-    event.container.set_new_damage(combat::blow(base, blow.bonus));
+    event
+        .container
+        .set_new_damage(combat::blow(base, blow.bonus, blow.level));
 }
 
 fn modifier(id: &str, amount: f64, operation: AttributeOperation) -> Option<AttributeModifier> {
@@ -85,8 +102,8 @@ fn put(
     }
 }
 
-/// Sets the speed, the max health and the knockback of `guard`, keeping its share of health.
-fn stats(host: &mut dyn ServerHost, guard: &Seen, cfg: &Settings) {
+/// Sets the speed, the max health and the level's stats of `guard`, keeping its share of health.
+fn stats(host: &mut dyn ServerHost, guard: &Seen, cfg: &Settings, bonus: &combat::LevelBonus) {
     let Some(living) = host.living(guard.entity) else {
         return;
     };
@@ -101,6 +118,22 @@ fn stats(host: &mut dyn ServerHost, guard: &Seen, cfg: &Settings) {
     );
     let _ = living.set_attribute_base(host, "minecraft:max_health", cfg.max_health);
     let _ = living.set_attribute_base(host, "minecraft:attack_knockback", cfg.knockback);
+    put(
+        host,
+        living,
+        "minecraft:max_health",
+        LEVEL_ID,
+        bonus.health,
+        AttributeOperation::AddMultipliedBase,
+    );
+    put(
+        host,
+        living,
+        "minecraft:armor",
+        LEVEL_ID,
+        bonus.armour,
+        AttributeOperation::AddValue,
+    );
     if let (Some(health), Some(old_max), Some(new_max)) = (health, old_max, living.max_health(host))
         && old_max != new_max
     {
@@ -151,7 +184,16 @@ fn holds_shield(host: &dyn ServerHost, guard: &Seen) -> bool {
 
 /// One level tick for the guards of `level`.
 pub fn run(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], cfg: &Settings) {
-    let key = [cfg.guard_speed, cfg.max_health, cfg.knockback].map(f64::to_bits);
+    let spawn = level.respawn_data(host).map_or([0.0; 3], |r| r.pos.map(f64::from));
+    let on = cfg.levels.mode.on(ascension());
+    let numbers = [
+        cfg.guard_speed,
+        cfg.max_health,
+        cfg.knockback,
+        cfg.levels.health,
+        cfg.levels.armour,
+    ]
+    .map(f64::to_bits);
     let mut blows = HashMap::new();
     let mut holders = std::collections::HashSet::new();
     let mut applied = APPLIED
@@ -161,9 +203,19 @@ pub fn run(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], cfg: &Sett
         .unwrap_or_default();
     let mut kept = HashMap::new();
     for guard in seen.iter().filter(|s| s.guard && s.alive && !s.baby) {
+        let lvl = combat::level(guard.villager.pos, spawn, on, &cfg.levels);
+        let bonus = combat::bonus(lvl, &cfg.levels);
+        let key = [
+            u64::from(lvl),
+            numbers[0],
+            numbers[1],
+            numbers[2],
+            numbers[3],
+            numbers[4],
+        ];
         let id = guard.villager.id;
         if applied.remove(&id) != Some(key) {
-            stats(host, guard, cfg);
+            stats(host, guard, cfg, &bonus);
         }
         kept.insert(id, key);
         if guard.profession.as_deref() != Some(NITWIT) {
@@ -177,6 +229,7 @@ pub fn run(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], cfg: &Sett
             id,
             Blow {
                 bonus: cfg.attack_bonus,
+                level: bonus.damage,
             },
         );
     }
