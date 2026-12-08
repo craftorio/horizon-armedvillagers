@@ -45,10 +45,17 @@ sleep at night, to wake when a monster comes and to stand together when a villag
 
 Armed Villagers is a WebAssembly mod (`armed_villagers.hmod`). It is needed on the server and on every client.
 
-**It needs a Horizon build with the kept-models calls.** The guard's model is handed to the game once and drawn by
-handle (`keep_model` and `kept_model`), which is what makes twenty guards cost little. Upstream Horizon does not have
-these calls yet; a merge request is planned. **On upstream Horizon the mod is refused when it loads, until that
-merge request is in.** Craftorio's own Horizon builds have the calls.
+**It needs two engine changes that upstream Horizon does not have yet.** Both are prepared as upstream merge requests:
+
+- **Kept models** (`keep_model`, `kept_model`, `free_model`): the guard's model is handed to the game once and drawn
+  by handle, which is what makes twenty guards cost little. Branch `perf/mods-kept-models` of
+  [craftorio/horizon](https://gitlab.com/craftorio/horizon).
+- **The model frame** (`draw.model_frame()`): the guard is drawn in the pose vanilla drew the villager in, so it lies
+  in its bed and falls over when it dies with no maths of its own. Branch `feature/mods-model-frame` of the same
+  repository.
+
+**On upstream Horizon the mod is refused when it loads until both merge requests are in.** Until then it runs on
+Craftorio's own Horizon build, which has both.
 
 1. Put `armed_villagers.hmod` into the `horizon-mods` folder of the server and of each client.
 2. Turn the mod on in `horizon-mods.txt` with the line `mod.armed_villagers:true`.
@@ -207,8 +214,8 @@ Each key is explained in the comments of the example file.
 
 ## Compatibility and performance
 
-- **Game:** Horizon for Minecraft Java Edition 26.3, a build with the kept-models calls (see
-  [Installation](#installation)). The mod is needed on the server and on the client.
+- **Game:** Horizon for Minecraft Java Edition 26.3 with the kept-models calls and `draw.model_frame()`: today
+  Craftorio's Horizon build; upstream Horizon once both merge requests are in (see [Installation](#installation)). The mod is needed on the server and on the client.
 - **Needs:** nothing else. It works on its own; it uses no other mod. With Craftorio Ascension loaded, guards get
   levels as its monsters do (`[levels] mode`).
 - **Other mods:** a guard is a vanilla villager of the world, marked with a tag, so other mods see a villager.
@@ -242,7 +249,8 @@ and the vanilla villager textures are drawn by name and not shipped.
 - `make check` runs the line limit, `cargo fmt --check`, clippy with `-D warnings` and the tests. The WebAssembly
   package is built by `make horizon-mods` of craftorio-launcher.
 - The mod builds against the mod API of the Horizon checkout beside it; the look needs the API with the kept-models calls
-  (Horizon fork branch `kept-models`).
+  and `draw.model_frame()` (Craftorio's Horizon fork; upstream merge request branches `perf/mods-kept-models` and
+  `feature/mods-model-frame`).
 - `src/rules.rs` and `src/rules/` hold the village rules, host-free and covered by unit tests; `src/server.rs` and
   `src/server/` are the thin adapter to Horizon. `src/look/` is the client look: the model (`model.rs`), the pose
   (`pose.rs`, pure functions), the armour (`armour.rs`, vanilla's zombie villager layers), the draw (`draw.rs`).
