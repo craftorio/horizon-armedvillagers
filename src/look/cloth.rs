@@ -7,7 +7,7 @@
 //! As a player skin, the clothing has two layers: the inner one on the body, arms and legs (the coat, the sleeves,
 //! the trousers, the boots) and an outer one a quarter texel over it (`model::OUTER`: the belt and buckle, the
 //! pads and the sleeve bands, the skirt with its trim, the boot cuffs), so those stand out.
-//! Each villager type tints the coat cloth a little (`COATS`); everything else is the same for all. No pixel of
+//! Each villager type colours the coat cloth (`COATS`, a placeholder; the art in use is sampled from the reference). No pixel of
 //! vanilla or of the original mod is in it.
 
 use mod_api::ModelPart;

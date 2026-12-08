@@ -1,5 +1,5 @@
 //! The guard's texture passes (change `look-villager-skin`, design D6): the vanilla villager skin, the vanilla
-//! type layer of its villager type, and our clothing tinted by its villager type, drawn in that order on one
+//! type layer of its villager type, and our clothing in its villager type's colour, drawn in that order on one
 //! tree. Pure: which sprite each pass draws and which parts it hides.
 
 use super::face::head_sprite;
@@ -19,7 +19,7 @@ pub fn type_sprite(variant: &str) -> String {
     format!("entity/villager/type/{t}")
 }
 
-/// Our clothing for villager type `variant`: the same coat, its cloth tinted a little by type (the owner,
+/// Our clothing for villager type `variant`: the same coat in the colour of the type's robe (the owner,
 /// 2026-12-08); plains for a type vanilla has none for.
 pub fn clothing_sprite(variant: &str) -> String {
     let t = if TYPES.contains(&variant) { variant } else { "plains" };

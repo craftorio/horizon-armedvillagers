@@ -57,10 +57,14 @@ const STRAP: [u8; 4] = [58, 42, 32, 255];
 #[cfg(test)]
 const HAIR: [u8; 3] = [150, 104, 60];
 
-/// The placeholder head: the patch on the head, the hair on the hat (half a texel over the head, so it stands out). The head's front is 8 x 10 texels: the brow on row 3, the
-/// eyes on rows 4 and 5. The patch covers the guard's right eye, its strap runs round the head on row 3 and goes
-/// under the hair at the temples and the sides. The hair covers the top, a jagged fringe on rows 0 to 2 of the front
-/// (to row 4 at the temples), the sides to row 6 or 7, the back to row 8 or 9. Everything else is clear.
+/// The placeholder head: the patch on the head, the hair on the hat (half a texel over the head, so it stands out).
+/// The head's front is 8 x 10 texels; on vanilla's villager face the brow is row 5 and the eyes are row 6 (white and
+/// green on columns 1 and 2, green and white on 5 and 6). The patch covers the guard's right eye and the brow over it
+/// (columns 1 to 3, rows 5 to 7). As the weaponsmith's, its strap runs from the patch up across the forehead to the
+/// left temple (row 1), round the left side on row 1, down across the back, and round the right side on row 6 to the
+/// patch. The hair covers the top, a jagged fringe on rows 0 to 2 of the front
+/// (above the brow), the sides above the ear line (to row 4 or 5) and the back to row 8 or 9; never the face or the
+/// cheeks (the owner, 2026-12-08). Everything else is clear.
 #[cfg(test)]
 pub fn head_art(tree: &ModelPart, hair: &str, face: &str) -> Image {
     let mut img = Image::clear(TEXTURE);
@@ -68,12 +72,22 @@ pub fn head_art(tree: &ModelPart, hair: &str, face: &str) -> Image {
     if face == "patch" {
         for f in &head {
             let [x0, y0, x1, _] = f.rect;
+            let dot = |img: &mut Image, c: u32, r: u32| img.fill([x0 + c, y0 + r, x0 + c + 1, y0 + r + 1], STRAP);
             match f.side {
                 Side::Front => {
-                    img.fill([x0, y0 + 3, x1, y0 + 4], STRAP);
-                    img.fill([x0 + 1, y0 + 3, x0 + 4, y0 + 6], PATCH);
+                    dot(&mut img, 0, 6);
+                    for c in 4..8 {
+                        dot(&mut img, c, 8 - c);
+                    }
+                    img.fill([x0 + 1, y0 + 5, x0 + 4, y0 + 8], PATCH);
                 }
-                Side::Left | Side::Right | Side::Back => img.fill([x0, y0 + 3, x1, y0 + 4], STRAP),
+                Side::Right => img.fill([x0, y0 + 6, x1, y0 + 7], STRAP),
+                Side::Left => img.fill([x0, y0 + 1, x1, y0 + 2], STRAP),
+                Side::Back => {
+                    for c in 0..x1 - x0 {
+                        dot(&mut img, c, 1 + c * 5 / 7);
+                    }
+                }
                 _ => {}
             }
         }
@@ -87,9 +101,8 @@ pub fn head_art(tree: &ModelPart, hair: &str, face: &str) -> Image {
                 let ragged = u32::from(tone(HAIR, 1.0, x, y0, 21)[0] > 140);
                 let rows = match f.side {
                     Side::Up => y1 - y0,
-                    Side::Front if x == x0 || x + 1 == x1 => 5,
                     Side::Front => 2 + ragged,
-                    Side::Left | Side::Right => 6 + ragged,
+                    Side::Left | Side::Right => 4 + ragged,
                     Side::Back => 8 + ragged,
                     Side::Down => 0,
                 };
@@ -163,10 +176,21 @@ mod tests {
                         assert!(inside || img.get(x, y)[3] == 0, "{hair} {face} {x} {y}");
                     }
                 }
+                // the hair stays off the face: nothing on the hat's front below the brow
+                let hat_front = hat.iter().find(|f| f.side == Side::Front).unwrap().rect;
+                for x in hat_front[0]..hat_front[2] {
+                    for y in hat_front[1] + 3..hat_front[3] {
+                        assert_eq!(img.get(x, y)[3], 0, "{hair} {face} hat front {x} {y}");
+                    }
+                }
                 // the eyes stay: the left eye is always clear, the right one only without a patch
-                let (x, y) = (front[0] + 5, front[1] + 4);
-                assert_eq!(img.get(x, y)[3], 0, "{hair} {face}");
-                assert_eq!(img.get(front[0] + 2, y)[3] != 0, face == "patch", "{hair} {face}");
+                let y = front[1] + 6;
+                for c in [5, 6] {
+                    assert_eq!(img.get(front[0] + c, y)[3], 0, "{hair} {face}");
+                }
+                for c in [1, 2] {
+                    assert_eq!(img.get(front[0] + c, y)[3] != 0, face == "patch", "{hair} {face}");
+                }
             }
         }
     }

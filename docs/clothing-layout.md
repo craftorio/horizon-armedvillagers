@@ -8,7 +8,8 @@ villager's head and nose, no robe, two legs:
    for): its hat and hood show; our clothing covers its robe on the body and the legs;
 3. within 32 blocks, our clothing, `assets/armed_villagers/textures/entity/guard/clothing_<type>.png`, one for each
    villager type (`plains`, `desert`, `jungle`, `savanna`, `snow`, `swamp`, `taiga`; plains for a type vanilla has
-   none for). All seven are the same coat; only the coat's cloth is tinted a little by type (the owner, 2026-12-08);
+   none for). All seven are the same coat; only the coat's cloth takes the robe colour of vanilla's type texture (the owner,
+   2026-12-08);
 4. within 32 blocks, the head: hair and a face mark, see "Heads" below.
 
 The vanilla textures are drawn by name, not shipped: a resource pack that changes villagers changes the guards'
@@ -53,7 +54,8 @@ Two steps, both in `make clothing-art` (`REF` is the owner's reference picture, 
    `head_hair_*.png` with texels sampled from the reference's flat views: front and back from the top-right pair,
    the sides of the head, arms and legs from the bottom-right pair. The inner layer takes every texel; the outer
    layer only the pad cap and elbow band, the belt and buckle, the skirt with its trim and hem, and the boot cuffs.
-   The coat's cloth is tinted for each villager type. The owner made the reference, so its pixels may be used.
+   The coat's cloth takes the main robe colour of each vanilla villager type texture (`TYPE_COATS`: the RGB values
+   only), the sampled shades mapped onto it; on a light coat the tan trim and lacing are a little darker. The owner made the reference, so its pixels may be used.
 
 To use drawn art instead, replace the PNG files in `assets/armed_villagers/textures/entity/guard/` with files of
 the same names and size, and do not run `make clothing-art` again. No pixel of vanilla or of the original mod is in

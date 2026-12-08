@@ -11,8 +11,8 @@ The reference shows the figure flat from the front and the back (top right) and 
 view is cut into a texel grid (16 x 34 for front and back: arms, body and head, legs; the side views head 8, arm and
 leg 4 wide) and the centre of each block is sampled. The grids are written onto the faces of the villager-layout
 texture: the inner layer gets every texel, the outer layer (`model::OUTER`) only the parts that stand out: the
-pads and the elbow band, the belt and buckle, the skirt with its trim and hem, the boot cuffs. The coat's cloth is
-tinted for each villager type. Needs Pillow.
+pads and the elbow band, the belt and buckle, the skirt with its trim and hem, the boot cuffs. The coat's cloth takes
+the robe colour of each villager type (`TYPE_COATS`). Needs Pillow.
 """
 
 import os
@@ -28,15 +28,18 @@ FRONT, BACK = (652, 870, 58, 524), (953, 1166, 57, 525)
 SIDE_ROWS = [(0, 588), (10, 714), (13, 768), (16, 816), (17, 837), (20, 891), (22, 918), (25, 954), (26, 972),
              (28, 1020), (30, 1047), (31, 1056), (34, 1099)]
 SIDES = {'a': {'head': (705, 841), 'limb': (730, 805)}, 'b': {'head': (982, 1114), 'limb': (1012, 1085)}}
-# the coat's cloth tint of each villager type, against plains (the reference's brown)
-TINTS = {
-    'plains': (1.0, 1.0, 1.0),
-    'desert': (1.12, 1.3, 1.25),
-    'jungle': (0.92, 1.1, 0.9),
-    'savanna': (1.12, 0.92, 0.88),
-    'snow': (1.08, 1.4, 1.85),
-    'swamp': (0.8, 1.05, 1.0),
-    'taiga': (0.78, 0.82, 0.86),
+# The coat colour of each villager type: the main robe colour of vanilla's own type texture
+# (assets/minecraft/textures/entity/villager/type/<type>.png, the robe's front and the body's front; the most common
+# cloth colours, averaged). Only these values are taken; no vanilla texture is shipped. The coat's sampled shades are
+# mapped onto them, so the shading stays.
+TYPE_COATS = {
+    'plains': (0x6E, 0x50, 0x4A),
+    'desert': (0xD1, 0xA3, 0x65),
+    'jungle': (0xDB, 0xAC, 0x3A),
+    'savanna': (0x80, 0x1F, 0x2A),
+    'snow': (0xCA, 0xC0, 0xA1),
+    'swamp': (0x46, 0x58, 0x28),
+    'taiga': (0x55, 0x3A, 0x30),
 }
 
 
@@ -105,21 +108,48 @@ class Tex:
                     self.put(u + j, v + i, grid[r][c])
 
 
-def coat_tint(p, t):
+def lum(p):
+    return 0.3 * p[0] + 0.59 * p[1] + 0.11 * p[2]
+
+
+def is_coat(p):
+    """The coat's cloth: a mid red-brown; not the tan trim or lacing, not grey, not skin, not dark leather."""
     r, g, b = p
-    # the coat's cloth: a mid red-brown, not tan, not grey, not skin, not dark leather
-    if r - b > 30 and 60 < r < 190 and g < 110:
-        return tuple(min(255, round(v * k)) for v, k in zip(p, t))
-    return p
+    return r - b > 30 and 60 < r < 190 and g < 110 and sum(p) > 120
 
 
-def clothing(front, back, side_r, side_l, tint):
+def is_tan(p):
+    return p[0] > 190 and p[1] > 130
+
+
+# where the coat lies on the front and back grids: the body without the belt rows, and the skirt on the legs
+COAT_ROWS = set(range(10, 17)) | {20, 21} | {22, 23, 24}
+TRIM_ROWS = set(range(10, 26))
+
+
+def recolour(grid, target, ref_lum, cols=range(4, 12), rows=COAT_ROWS):
+    """The grid with its coat texels' shades mapped onto `target`; on a light coat the tan trim and lacing a little
+    darker, so they still stand out."""
+    light = lum(target) > 140
+    out = [list(row) for row in grid]
+    for r in range(len(grid)):
+        for c in cols:
+            p = grid[r][c]
+            if r in rows and is_coat(p):
+                k = lum(p) / ref_lum
+                out[r][c] = tuple(min(255, round(v * k)) for v in target)
+            elif light and r in TRIM_ROWS and is_tan(p):
+                out[r][c] = tuple(round(v * 0.78) for v in p)
+    return out
+
+
+def clothing(front, back, side_r, side_l, target, ref_lum):
     img = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
     t = Tex(img)
-    tf = [[coat_tint(p, tint) for p in row] for row in front]
-    tb = [[coat_tint(p, tint) for p in row] for row in back]
-    sr = [[coat_tint(p, tint) for p in row] for row in side_r]
-    sl = [[coat_tint(p, tint) for p in row] for row in side_l]
+    tf = recolour(front, target, ref_lum)
+    tb = recolour(back, target, ref_lum)
+    sr = recolour(side_r, target, ref_lum, range(0, 4), {22, 23, 24})
+    sl = recolour(side_l, target, ref_lum, range(0, 4), {22, 23, 24})
     body, sleeve, hand, leg = range(10, 22), range(10, 18), range(18, 22), range(22, 34)
     # the body (16, 20), 8 x 12 x 6: front cols 4..11; the sides from the front and back edge columns
     t.block(22, 26, tf, body, range(4, 12))
@@ -182,17 +212,19 @@ def clothing(front, back, side_r, side_l, tint):
 
 
 def hair(img, front, back, side_r, side_l):
-    """The hair on the hat (32, 0), 8 x 10 x 8: only the texels that are hair."""
+    """The hair on the hat (32, 0), 8 x 10 x 8: the top, the back to row 7, the sides above the ear line (rows 0 to
+    4) and a fringe on rows 0 to 2 of the front, above the brow; only texels that are hair. The head itself stays
+    the villager's (the owner, 2026-12-08: no hair on the face or the cheeks)."""
     t = Tex(img)
     for x in range(32, 64):
         for y in range(0, 18):
             img.putpixel((x, y), (0, 0, 0, 0))
     head = range(0, 10)
-    front_hair = lambda r, c: is_hair(front[r][c]) and (r < 5 or c in (4, 11))
+    front_hair = lambda r, c: is_hair(front[r][c]) and r < 3
     t.block(40, 8, front, head, range(4, 12), front_hair)
     t.block(56, 8, back, head, range(4, 12), lambda r, c: r < 8)
-    t.block(32, 8, side_r, head, range(0, 8), lambda r, c: is_hair(side_r[r][c]))
-    t.block(48, 8, side_l, head, range(0, 8), lambda r, c: is_hair(side_l[r][c]))
+    t.block(32, 8, side_r, head, range(0, 8), lambda r, c: r < 5 and is_hair(side_r[r][c]))
+    t.block(48, 8, side_l, head, range(0, 8), lambda r, c: r < 5 and is_hair(side_l[r][c]))
     for x in range(40, 48):
         for y in range(0, 8):
             t.put(x, y, back[7 - y][4 + (x - 40)])
@@ -207,8 +239,10 @@ def main():
     head_b = front_to_right(side_grid(im, 'b', 'head', 8))
     limb_a = side_grid(im, 'a', 'limb', 4)
     limb_b = side_grid(im, 'b', 'limb', 4)
-    for name, tint in TINTS.items():
-        clothing(front, back, limb_a, limb_b, tint).save(os.path.join(GUARD, f'clothing_{name}.png'))
+    coat = [front[r][c] for r in COAT_ROWS for c in range(4, 12) if is_coat(front[r][c])]
+    ref_lum = sum(lum(p) for p in coat) / len(coat)
+    for name, target in TYPE_COATS.items():
+        clothing(front, back, limb_a, limb_b, target, ref_lum).save(os.path.join(GUARD, f'clothing_{name}.png'))
     for face in ('plain', 'patch'):
         path = os.path.join(GUARD, f'head_hair_{face}.png')
         img = Image.open(path).convert('RGBA')

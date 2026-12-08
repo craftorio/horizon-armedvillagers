@@ -245,8 +245,10 @@ the passes, these points replace it where they differ:
   `guard-villager-head-reference.png`, made by the owner): a brown coat with a laced V neck, a belt with a square
   iron buckle, tan trim, dark sleeves with tan bands, cuffed boots, five-tone noise per material
   (`src/look/cloth.rs`).
-- **Biome tints replace the village colours.** The `[look] uniforms` config and the `Uniform` mark field are gone;
-  the clothing sprite is chosen by the villager type, each a small tint of the reference's brown.
+- **The villager type colours the coat, not the village.** The `[look] uniforms` config and the `Uniform` mark field
+  are gone; the clothing sprite is chosen by the villager type. After small tints and a short return to five
+  village colours, the owner's final word: the coat takes the main robe colour of vanilla's own type texture (only
+  the RGB values, in `tools/clothing-from-reference.py`), the sampled shading mapped onto it.
 - **Heads.** The face variants are only `plain` and `patch` (a weaponsmith-style eye patch); beard, moustache,
   stubble and scar were dropped. A second, independent variant is the hair (`bald` or `hair`, after the owner's
   hair reference). Both are kept in tags and drawn in one head pass from `head_<hair>_<face>.png`. The head
@@ -259,3 +261,10 @@ the passes, these points replace it where they differ:
 - **The art is sampled from the owner's reference** (`tools/clothing-from-reference.py`, the second step of
   `make clothing-art`): the flat front, back and side views of `guard-villager-hair-reference.png` are cut into
   texel grids and written onto the faces. The code-drawn art stays as the first step and the fallback.
+- **Hair only on the hat** (the owner, 2026-12-08): the head stays the villager's; the hair covers the top, the back,
+  the sides above the ear line and a fringe above the brow; no hair on the face or the cheeks.
+- **The eye patch covers the eye.** Vanilla's villager face has its brow on row 5 and its eyes on row 6 (columns 1-2
+  and 5-6); the patch covers columns 1-3 on rows 5-7, and its strap runs diagonally across the forehead to the left
+  temple and round the head, as the weaponsmith's. The first patch sat on the brow (rows 3-5).
+- **Outer layer under armour.** Armour grows 1.0 (the chest body 1.1), more than the outer layer (0.25 and 0.5), so
+  it covers the outer layer as on a player; nothing is hidden. Checked in game, shaders off and on.
