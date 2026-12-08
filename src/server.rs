@@ -19,6 +19,7 @@ use crate::rules::{self, Villager};
 mod alert;
 mod care;
 mod combat;
+mod shield;
 mod sleep;
 
 /// Item keys are resolved once at registration, then reused every tick.
@@ -321,9 +322,14 @@ pub(crate) fn register(r: &mut dyn Registrar) {
     });
 }
 
-/// `living_incoming_damage`: a guard's blow gets its bonus.
+/// `living_incoming_damage`: a guard with a shield may block the hit; a guard's blow gets its bonus.
 pub(crate) fn guard_blow(event: &mut mod_api::LivingIncomingDamageEvent<'_>) {
     combat::hit(event);
+}
+
+/// `living_shield_block`: a guard's shield blocks the hit `guard_blow` chose.
+pub(crate) fn guard_shield(event: &mut mod_api::LivingShieldBlockEvent<'_>) {
+    shield::block(event);
 }
 
 /// `living_damage_post`: queues a hit for the alert of the next level tick.

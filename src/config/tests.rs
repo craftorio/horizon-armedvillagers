@@ -16,6 +16,7 @@ fn the_default_is_the_plan() {
     assert_eq!(s.wake_radius, 16.0);
     assert_eq!((s.breed_radius, s.guard_speed, s.chase_speed), (5.0, 0.0, 0.9));
     assert_eq!((s.max_health, s.attack_bonus, s.knockback), (24.0, 3.0, 0.5));
+    assert!(s.shield);
     assert!(s.hostile_species.contains(&"minecraft:zombie".to_owned()));
     assert!(!s.hostile_species.contains(&"minecraft:creeper".to_owned()));
 }

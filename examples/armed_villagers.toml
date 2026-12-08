@@ -23,6 +23,8 @@ max_health = 24.0
 attack_bonus = 3.0
 # the extra push of a guard's blow (a villager's is 0, a ravager's 1.5)
 knockback = 0.5
+# a guard with a shield blocks blows from its front, except for half a second after its own swing
+shield = true
 
 [alert]
 # when a villager is hurt by a mob or a player, the guards of its village within this many blocks of it attack

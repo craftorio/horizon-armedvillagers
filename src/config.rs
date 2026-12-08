@@ -28,6 +28,8 @@ pub struct Settings {
     pub attack_bonus: f64,
     /// A guard's attack knockback (a villager's is 0).
     pub knockback: f64,
+    /// A guard with a shield blocks blows from its front.
+    pub shield: bool,
     pub alert_range: f64,
     pub wake_radius: f64,
     pub hostile_species: Vec<String>,
@@ -97,6 +99,9 @@ impl Settings {
             max_health: number(f, d, "combat", "max_health", 1.0, 1024.0)?,
             attack_bonus: number(f, d, "combat", "attack_bonus", 0.0, 100.0)?,
             knockback: number(f, d, "combat", "knockback", 0.0, 5.0)?,
+            shield: value(f, d, "combat", "shield")?
+                .as_bool()
+                .ok_or("[combat] shield must be true or false")?,
             alert_range: number(f, d, "alert", "range", 0.0, 128.0)?,
             wake_radius: number(f, d, "sleep", "wake_radius", 0.0, 128.0)?,
             hostile_species: species,

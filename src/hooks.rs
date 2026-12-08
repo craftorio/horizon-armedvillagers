@@ -3,8 +3,8 @@
 use mod_api::{
     self, ClientHost, ClientTickPostEvent, Config, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, ConsoleLevel,
     Flow, Hooks, HostSide, LevelRandomHost, LevelTickPostEvent, LivingDamagePostEvent, LivingIncomingDamageEvent,
-    RegisterConfigsEvent, RegisterEntityLayersEvent, Registrar, RegistrationContext, RenderLivingPreEvent,
-    RenderWornEquipmentEvent,
+    LivingShieldBlockEvent, RegisterConfigsEvent, RegisterEntityLayersEvent, Registrar, RegistrationContext,
+    RenderLivingPreEvent, RenderWornEquipmentEvent,
 };
 
 use crate::config;
@@ -60,6 +60,11 @@ impl Hooks for GuardMod {
     ) -> Flow {
         server::guard_blow(event);
         Flow::Continue
+    }
+
+    /// A guard's shield: the hit `living_incoming_damage` chose is blocked.
+    fn living_shield_block(&self, _level: &mut dyn LevelRandomHost, event: &mut LivingShieldBlockEvent<'_>) {
+        server::guard_shield(event);
     }
 
     /// Only listens: the hit is queued, and the next level tick (which may write) answers it.
