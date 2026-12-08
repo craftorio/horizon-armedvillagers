@@ -66,6 +66,8 @@ gets `ceil(villagers / 3)` guards: four villagers get two, nine get three. The r
 
 - **No hiring.** The mod chooses a villager for each guard. It becomes a persistent villager with a mod tag, an iron
   sword and, in every second case, a shield.
+- **No job.** A guard is a nitwit: it never takes a job site, so a guard near a farm does not become a farmer, and no
+  profession clothing shows under the guard look. A guard that held a job before (an older world) gives it up.
 - **Growing up.** A baby born within 5 blocks of a guard grows up into a guard when the village is short of one.
 - **Moving.** A surplus guard walks to a neighbouring village before a new guard is added.
 - **Swordsmen only.** Archers are a separate mod.
@@ -128,6 +130,20 @@ shows all four layers; farther away only the vanilla skin, the villager type lay
 - **An iron golem is hit.** The guards come as for a villager. A guard that sleeps is woken first.
 - **Hunting.** Guards attack the hostile species of the list in the settings (zombies, skeletons, raiders and more;
   creepers are left out on purpose) without being hit first.
+- **How a guard fights.** A guard walks at a villager's pace and runs only to reach its target (at 0.45, about twice
+  a zombie's speed). It goes straight at its target and keeps at it: the villager's own fear of monsters, which made
+  guards run in circles and be bitten from behind, does not move a guard that has a target.
+- **Its numbers.** A guard has 24 health, as a vindicator has (a villager has 20). A villager has no attack damage
+  of its own, so its blow would be the sword's 5 alone; the mod adds 3 to each blow of a guard, so it kills a zombie
+  in three hits, and gives the blow a small push. One guard beats one zombie, and two guards beat four zombies at
+  night (see the tests in [For developers](#for-developers)).
+- **Its shield.** A guard with a shield blocks blows from its front, as a player's raised shield does, except for
+  half a second after its own swing. Blows from the side and from behind go through, so a guard among several
+  monsters still takes hits.
+- **Far villages.** With Craftorio Ascension, a monster far from the world spawn has a level and is stronger. A guard
+  then gets a level from the same rule (one for each 128 blocks from the spawn) and grows as a monster does: +4%
+  health, +3% damage and +0.08 armour a level. Without Ascension guards have no level. The setting `[levels] mode`
+  turns it on or off.
 - **The pose.** A guard holds its sword low at rest. In a fight it raises the sword and the shield arm, and each hit
   is a swing: the arm goes up overhead, strikes down and comes back, and the body turns with it.
 
@@ -166,8 +182,15 @@ stay. The default file is [`examples/armed_villagers.toml`](examples/armed_villa
 | `[guards] guards`, `villagers` | `1`, `3` | Guards for every `villagers` villagers of a village, rounded up. |
 | `[guards] village_radius` | `32.0` | How far a guard may be from the villagers of its village, in blocks. |
 | `[guards] breed_radius` | `5.0` | A baby born this close to a guard becomes a guard. |
-| `[guards] speed_bonus` | `0.62` | Extra walking speed of a guard (a villager's own is 0.5). |
-| `[guards] chase_speed` | `1.5` | Speed multiplier while a guard runs to its target. |
+| `[guards] speed_bonus` | `0.0` | Extra walking speed of a guard, on top of a villager's own 0.5. |
+| `[guards] chase_speed` | `0.9` | Speed multiplier while a guard runs to its target: 0.45, about twice a zombie's. |
+| `[combat] max_health` | `24.0` | A guard's max health (a vindicator's; a villager has 20). |
+| `[combat] attack_bonus` | `3.0` | Added to each blow, on top of the iron sword's 5. |
+| `[combat] knockback` | `0.5` | The extra push of a guard's blow. |
+| `[combat] shield` | `true` | A guard with a shield blocks blows from its front. |
+| `[levels] mode` | `auto` | Guard levels: `auto` only with Craftorio Ascension, `distance` always, `off` never. |
+| `[levels] blocks_per_level`, `min`, `max` | `128.0`, `1`, `60` | The level is `min` plus one for each 128 blocks from the world spawn, at most `max` (Ascension's rule). |
+| `[levels] health_per_level`, `damage_per_level`, `armour_per_level` | `0.04`, `0.03`, `0.08` | What a level adds: a share of the health, a share of the blow, armour points (Ascension's numbers). |
 | `[alert] range` | `32.0` | Guards this close to a hurt villager or a hit golem attack the attacker. `0` turns it off. |
 | `[sleep] wake_radius` | `16.0` | A hostile mob this close to a sleeping guard or to its village wakes the guard. `0` turns it off. |
 | `[armour] armoured` | `0.4` | The share of guards that wear any armour, 0 to 1. The others wear only their coat. |
@@ -186,7 +209,8 @@ Each key is explained in the comments of the example file.
 
 - **Game:** Horizon for Minecraft Java Edition 26.3, a build with the kept-models calls (see
   [Installation](#installation)). The mod is needed on the server and on the client.
-- **Needs:** nothing else. It works on its own; it uses no other mod.
+- **Needs:** nothing else. It works on its own; it uses no other mod. With Craftorio Ascension loaded, guards get
+  levels as its monsters do (`[levels] mode`).
 - **Other mods:** a guard is a vanilla villager of the world, marked with a tag, so other mods see a villager.
 - **Performance:** the guard's model is kept by the game and drawn by handle, so a guard costs little more than a
   villager. Measured on an Apple M3 Pro (Metal, 960 x 540, release build, six benches of ten seconds), with twenty
@@ -224,4 +248,18 @@ and the vanilla villager textures are drawn by name and not shipped.
   (`pose.rs`, pure functions), the armour (`armour.rs`, vanilla's zombie villager layers), the draw (`draw.rs`).
 - The clothing art is rebuilt with `make clothing-art`; [`docs/clothing-layout.md`](docs/clothing-layout.md) tells an
   artist where each part lies on the texture.
+- The fight numbers were tested in game (2026-12-08, Horizon 18bf2b72be, ten rounds each, an open field at night,
+  zombies without gear). Before the fix one guard beat one zombie with 2 to 5 health left, and two guards lost to
+  four zombies in 10 rounds of 10. With the defaults:
+
+  | Duel | No levels | Ascension, near (level 2) | 1000 blocks (level 10) | 4000 blocks (level 33) |
+  |---|---|---|---|---|
+  | 1 guard, no armour, vs 1 zombie | 10/10 | 10/10 | 10/10 | 10/10 |
+  | 1 guard, iron armour, vs 1 zombie | 10/10 | 10/10 | 10/10 | 10/10 |
+  | 2 guards vs 4 zombies | 10/10 | 8/10 | 10/10 | 9/10 |
+
+  With Ascension but `[levels] mode = "off"`, at 4000 blocks (zombies of level 32: 45.6 health, a 5.9 blow) a guard
+  without armour won 5 of 10, one in iron 10 of 10, and two guards lost to four zombies in 10 rounds of 10.
+  Without levels the two guards won 10 of 10 both without armour and with the default armour share; with levels
+  they wore the default armour share.
 - The changes are planned in `openspec/changes/`; credits and licences are in [`NOTICE.md`](NOTICE.md).
