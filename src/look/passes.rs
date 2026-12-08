@@ -1,23 +1,14 @@
 //! The guard's texture passes (change `look-villager-skin`, design D6): the vanilla villager skin, the vanilla
-//! type layer of its villager type, and our clothing in its village's uniform colour, drawn in that order on one
+//! type layer of its villager type, and our clothing tinted by its villager type, drawn in that order on one
 //! tree. Pure: which sprite each pass draws and which parts it hides.
 
-use super::face::face_sprite;
+use super::face::head_sprite;
 use super::mark::GuardLook;
-use super::model::{HAT, PADS, QUIVER};
+use super::model::{HAT, OUTER, QUIVER};
 use super::worn::{self, Worn};
 
-/// The uniform colours: a name, as the config and the texture name say it, and the tunic's colour.
-pub const UNIFORMS: [(&str, [u8; 3]); 5] = [
-    ("blue", [46, 74, 140]),
-    ("red", [140, 40, 40]),
-    ("green", [44, 104, 56]),
-    ("brown", [104, 72, 42]),
-    ("black", [40, 40, 46]),
-];
-
 /// The villager types vanilla has a type layer for.
-const TYPES: [&str; 7] = ["desert", "jungle", "plains", "savanna", "snow", "swamp", "taiga"];
+pub const TYPES: [&str; 7] = ["desert", "jungle", "plains", "savanna", "snow", "swamp", "taiga"];
 
 /// The vanilla villager skin, drawn by name (not shipped).
 pub const SKIN: &str = "entity/villager/villager";
@@ -28,14 +19,11 @@ pub fn type_sprite(variant: &str) -> String {
     format!("entity/villager/type/{t}")
 }
 
-/// Our clothing in uniform colour `uniform`; the first colour for a name we have no texture for.
-pub fn clothing_sprite(uniform: &str) -> String {
-    let name = UNIFORMS
-        .iter()
-        .map(|(name, _)| *name)
-        .find(|name| *name == uniform)
-        .unwrap_or(UNIFORMS[0].0);
-    format!("armed_villagers:entity/guard/clothing_{name}")
+/// Our clothing for villager type `variant`: the same coat, its cloth tinted a little by type (the owner,
+/// 2026-12-08); plains for a type vanilla has none for.
+pub fn clothing_sprite(variant: &str) -> String {
+    let t = if TYPES.contains(&variant) { variant } else { "plains" };
+    format!("armed_villagers:entity/guard/clothing_{t}")
 }
 
 /// One pass: its sprite and the parts it hides.
@@ -45,24 +33,20 @@ pub struct Pass {
     pub hidden: Vec<&'static str>,
 }
 
-/// Which extra parts show (`GuardRenderer`): the shoulder pads without a chestplate, the quiver with a bow or a
-/// crossbow in the main hand.
-pub fn extras(w: &Worn) -> (bool, bool) {
+/// Whether the quiver shows (`GuardRenderer`): with a bow or a crossbow in the main hand. The shoulder pads are
+/// painted on the clothing's sleeves, so a chestplate covers them as it covers the sleeves.
+pub fn quiver(w: &Worn) -> bool {
     let id = w.main.as_ref().and_then(worn::item_id);
-    let quiver = matches!(id.as_deref(), Some("minecraft:bow" | "minecraft:crossbow"));
-    (w.armour[1].is_none(), quiver)
+    matches!(id.as_deref(), Some("minecraft:bow" | "minecraft:crossbow"))
 }
 
-/// The passes of a guard: the skin and the type layer without pads and quiver; when `near`, the clothing without the
-/// hat (its place on the texture holds the quiver), with the pads and the quiver as [`extras`] says.
+/// The passes of a guard: the skin and the type layer without the quiver and the clothing's outer layer; when
+/// `near`, the clothing with its outer layer, without the hat (its place on the texture holds the quiver), with the
+/// quiver as [`quiver`] says; and the head pass (the face on the head, the hair on the hat).
 pub fn passes(look: &GuardLook, near: bool) -> Vec<Pass> {
-    let (pads, quiver) = extras(&look.worn);
-    let plain: Vec<&'static str> = PADS.iter().copied().chain([QUIVER]).collect();
+    let plain: Vec<&'static str> = [QUIVER].into_iter().chain(OUTER).collect();
     let mut clothing = vec![HAT];
-    if !pads {
-        clothing.extend(PADS);
-    }
-    if !quiver {
+    if !quiver(&look.worn) {
         clothing.push(QUIVER);
     }
     let mut out = vec![
@@ -77,14 +61,14 @@ pub fn passes(look: &GuardLook, near: bool) -> Vec<Pass> {
     ];
     if near {
         out.push(Pass {
-            sprite: clothing_sprite(&look.uniform),
+            sprite: clothing_sprite(&look.variant),
             hidden: clothing,
         });
-        // the face over the head, under a helmet: the head alone, without its hat
-        if let Some(sprite) = face_sprite(&look.face) {
+        // the face on the head and the hair on the hat, under a helmet: the head alone
+        if let Some(sprite) = head_sprite(&look.hair, &look.face) {
             out.push(Pass {
                 sprite,
-                hidden: vec![HAT, "body", "right_arm", "left_arm", "right_leg", "left_leg"],
+                hidden: vec!["body", "right_arm", "left_arm", "right_leg", "left_leg"],
             });
         }
     }
@@ -105,9 +89,12 @@ mod tests {
     }
 
     #[test]
-    fn a_uniform_we_have_no_texture_for_draws_the_first_colour() {
-        assert_eq!(clothing_sprite("red"), "armed_villagers:entity/guard/clothing_red");
-        assert_eq!(clothing_sprite("pink"), "armed_villagers:entity/guard/clothing_blue");
+    fn each_type_has_its_clothing_and_others_get_plains() {
+        assert_eq!(clothing_sprite("snow"), "armed_villagers:entity/guard/clothing_snow");
+        assert_eq!(
+            clothing_sprite("mymod:moon"),
+            "armed_villagers:entity/guard/clothing_plains"
+        );
     }
 
     fn holding(item: &str) -> Compound {
@@ -117,34 +104,44 @@ mod tests {
     }
 
     #[test]
-    fn pads_and_the_quiver_show_only_in_the_clothing_pass() {
+    fn the_quiver_shows_only_in_the_clothing_pass() {
         let mut look = GuardLook {
             variant: "desert".into(),
-            uniform: "green".into(),
             ..GuardLook::default()
         };
         assert_eq!(passes(&look, false).len(), 2, "no clothing far away");
         look.face = "plain".into();
+        look.hair = "bald".into();
         let [skin, kind, cloth] = <[Pass; 3]>::try_from(passes(&look, true)).unwrap();
         assert_eq!(skin.sprite, SKIN);
         assert_eq!(kind.sprite, "entity/villager/type/desert");
-        assert_eq!(cloth.sprite, "armed_villagers:entity/guard/clothing_green");
+        assert_eq!(cloth.sprite, "armed_villagers:entity/guard/clothing_desert");
         for p in [&skin, &kind] {
-            assert!(PADS.iter().chain([&QUIVER]).all(|x| p.hidden.contains(x)));
+            assert!(p.hidden.contains(&QUIVER));
+            assert!(
+                OUTER.iter().all(|o| p.hidden.contains(o)),
+                "no outer layer in the vanilla passes"
+            );
             assert!(!p.hidden.contains(&HAT));
         }
-        // no chestplate and a sword: pads shown, quiver hidden, the hat always hidden
+        // a sword: the quiver hidden, the hat always hidden
         look.worn.main = Some(holding("minecraft:iron_sword"));
         assert_eq!(passes(&look, true)[2].hidden, [HAT, QUIVER]);
-        // a chestplate and a crossbow: pads hidden, quiver shown
+        // a crossbow: the quiver shown
         look.worn.armour[1] = Some(worn::Armour::default());
         look.worn.main = Some(holding("minecraft:crossbow"));
-        assert_eq!(passes(&look, true)[2].hidden, [HAT, PADS[0], PADS[1]]);
-        // a face: a fourth pass with the head only
-        look.face = "beard".into();
+        assert_eq!(passes(&look, true)[2].hidden, [HAT]);
+        // a patch: a fourth pass with the head only
+        look.face = "patch".into();
+        look.hair = "bald".into();
         let all = passes(&look, true);
-        assert_eq!(all[3].sprite, "armed_villagers:entity/guard/face_beard");
+        assert_eq!(all[3].sprite, "armed_villagers:entity/guard/head_bald_patch");
         assert!(all[3].hidden.contains(&"body") && !all[3].hidden.contains(&"head"));
+        assert!(!all[3].hidden.contains(&HAT), "the hair lies on the hat");
+        assert!(
+            !all[2].hidden.iter().any(|h| OUTER.contains(h)),
+            "the clothing has its outer layer"
+        );
         assert_eq!(passes(&look, false).len(), 2);
     }
 }

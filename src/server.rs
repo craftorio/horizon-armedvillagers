@@ -114,7 +114,7 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, cfg: &Settings, s: &Se
     let Some(living): Option<LivingRef> = host.living(s.entity) else {
         return;
     };
-    look::mark::update(host, s.entity, &cfg.uniforms);
+    look::mark::update(host, s.entity);
     let set = armour_set(host, s, &cfg.armour);
     let armor = [
         (EquipmentSlot::Head, items.helmet),

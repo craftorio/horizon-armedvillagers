@@ -229,3 +229,33 @@ New `M/src/look/kept.rs` (handles in a static; keeping in `client_tick_post` onc
 the old `model_part` path). `model.rs` is the D5 tree (one form, pads and quiver hidden per draw, so `bake()`'s
 four forms go). `draw.rs` and `armour.rs` call `kept_model`. `variant_sprite` (`mod.rs:20-28`) becomes the type
 sprite. `template.rs` is new. Each file at most 400 lines.
+
+## Changes after the owner's look review (2026-12-08)
+
+The owner looked at the variant A screenshots and changed the look; the plan above stays for the engine (H1) and
+the passes, these points replace it where they differ:
+
+- **No robe.** The guard model has no `jacket`: the original guard has none and the owner's references are a
+  player-like body. The coat's skirt is painted on the upper legs, so it splits with the legs. The armour's boots
+  go back to vanilla's 1.0 (they grew 1.1 only to lie over the robe); the chestplate's body keeps 1.1 over the
+  6 deep villager body.
+- **No pad boxes.** The shoulder pads are painted on the sleeves' top rows, grey iron (copper for a while; the
+  owner's final word is grey iron, as on the references). A chestplate covers them as it covers the sleeves.
+- **The coat follows the owner's references** (`horizon-work/art-refs/armed-villagers/guard-coat-reference.png`,
+  `guard-villager-head-reference.png`, made by the owner): a brown coat with a laced V neck, a belt with a square
+  iron buckle, tan trim, dark sleeves with tan bands, cuffed boots, five-tone noise per material
+  (`src/look/cloth.rs`).
+- **Biome tints replace the village colours.** The `[look] uniforms` config and the `Uniform` mark field are gone;
+  the clothing sprite is chosen by the villager type, each a small tint of the reference's brown.
+- **Heads.** The face variants are only `plain` and `patch` (a weaponsmith-style eye patch); beard, moustache,
+  stubble and scar were dropped. A second, independent variant is the hair (`bald` or `hair`, after the owner's
+  hair reference). Both are kept in tags and drawn in one head pass from `head_<hair>_<face>.png`. The head
+  texture is its own file, so the hair does not conflict with the quiver on the clothing's hat place; the quiver
+  stays.
+- **Outer layer, as a player skin.** The model has a second layer (`model::OUTER`): the jacket and the pants grown
+  0.25, the sleeves 0.5, on the robe's free place of the texture, drawn only in the clothing pass; the hair lies on
+  the villager's hat box (+0.51) in the head pass. They are parts of the same kept tree, so a guard still costs one
+  layer call; the added polygons are not measured yet.
+- **The art is sampled from the owner's reference** (`tools/clothing-from-reference.py`, the second step of
+  `make clothing-art`): the flat front, back and side views of `guard-villager-hair-reference.png` are cut into
+  texel grids and written onto the faces. The code-drawn art stays as the first step and the fallback.

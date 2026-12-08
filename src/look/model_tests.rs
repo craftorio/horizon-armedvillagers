@@ -36,10 +36,11 @@ fn the_parts_and_their_parents() {
         ["body", "head", "left_arm", "left_leg", "right_arm", "right_leg"]
     );
     assert_eq!(names(part(&root, "head")), ["hat", "nose"]);
-    assert_eq!(names(part(&root, "body")), ["jacket", "quiver"]);
-    assert_eq!(names(part(&root, "right_arm")), ["shoulderPad_left"]);
-    assert_eq!(names(part(&root, "left_arm")), ["shoulderPad_right"]);
-    for path in PADS.iter().chain([&QUIVER, &HAT]) {
+    assert_eq!(names(part(&root, "body")), ["coat", "quiver"], "no robe");
+    assert_eq!(names(part(&root, "right_arm")), ["sleeve"], "no pad boxes");
+    assert_eq!(names(part(&root, "left_arm")), ["sleeve"], "no pad boxes");
+    assert_eq!(names(part(&root, "right_leg")), ["pants"]);
+    for path in OUTER.iter().chain([&QUIVER, &HAT]) {
         assert!(root.part_index(path).is_some(), "{path}");
     }
 }
@@ -53,14 +54,15 @@ fn each_box_reads_its_place_on_the_villager_texture() {
         ("head/nose", 0, [24.0, 0.0, 32.0, 6.0]),
         ("head/hat", 0, [32.0, 0.0, 64.0, 18.0]),
         ("body", 0, [16.0, 20.0, 44.0, 38.0]),
-        ("body/jacket", 0, [0.0, 38.0, 28.0, 64.0]),
         ("right_arm", 0, [44.0, 22.0, 60.0, 34.0]),
         ("right_arm", 1, [44.0, 38.0, 60.0, 46.0]),
         ("left_arm", 1, [44.0, 38.0, 60.0, 46.0]),
         ("right_leg", 0, [0.0, 22.0, 16.0, 38.0]),
         ("left_leg", 0, [0.0, 22.0, 16.0, 38.0]),
-        ("right_arm/shoulderPad_left", 0, [28.0, 46.0, 50.0, 55.0]),
         ("body/quiver", 0, [32.0, 0.0, 52.0, 15.0]),
+        ("body/coat", 0, [0.0, 38.0, 28.0, 56.0]),
+        ("right_arm/sleeve", 0, [44.0, 46.0, 60.0, 58.0]),
+        ("left_leg/pants", 0, [28.0, 46.0, 44.0, 62.0]),
     ] {
         assert_eq!(net(part(&root, path), n), want, "{path} box {n}");
     }
@@ -78,14 +80,20 @@ fn the_left_arm_and_leg_are_mirrored() {
     }
 }
 
-/// The robe lies over the body and under a chestplate (design D5, question 1 and 2).
+/// The outer layer lies over each part, as a player skin's second layer.
 #[test]
-fn the_robe_is_a_little_deeper_than_the_body() {
+fn the_outer_layer_lies_over_its_part() {
     let root = bake();
     let depth = |p: &ModelPart| {
         let zs = p.polygons.iter().flat_map(|f| f.vertices.iter().map(|v| v.pos[2]));
         zs.fold(f32::MIN, f32::max)
     };
-    assert_eq!(depth(part(&root, "body")), 3.0);
-    assert!((depth(part(&root, "body/jacket")) - 3.05).abs() < 1e-5);
+    for (inner, outer, grow) in [
+        ("body", "body/coat", 0.25),
+        ("right_arm", "right_arm/sleeve", 0.5),
+        ("left_leg", "left_leg/pants", 0.25),
+    ] {
+        let gap = depth(part(&root, outer)) - depth(part(&root, inner));
+        assert!((gap - grow).abs() < 1e-5, "{outer} {gap}");
+    }
 }

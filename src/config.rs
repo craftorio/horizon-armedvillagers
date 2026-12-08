@@ -25,8 +25,6 @@ pub struct Settings {
     pub alert_range: f64,
     pub wake_radius: f64,
     pub hostile_species: Vec<String>,
-    /// The uniform colours a village may take (`look::passes::UNIFORMS` names).
-    pub uniforms: Vec<String>,
     /// Which guards wear which armour.
     pub armour: ArmourChances,
     pub care: CareParams,
@@ -73,19 +71,6 @@ fn texts(file: &Table, defaults: &Table, section: &str, key: &str) -> Result<Vec
     }
 }
 
-/// The uniform colours of the file: at least one, each a colour we have a texture for.
-fn uniforms(file: &Table, defaults: &Table) -> Result<Vec<String>, String> {
-    let list = texts(file, defaults, "look", "uniforms")?;
-    let known = crate::look::UNIFORM_NAMES;
-    if let Some(bad) = list.iter().find(|c| !known.contains(&c.as_str())) {
-        return Err(format!("[look] uniforms: {bad} is not one of {}", known.join(", ")));
-    }
-    if list.is_empty() {
-        return Err("[look] uniforms must name at least one colour".to_owned());
-    }
-    Ok(list)
-}
-
 impl Settings {
     /// The settings of `text`, a TOML file as [`DEFAULT`]: a key it lacks keeps its default.
     pub fn parse(text: &str) -> Result<Self, String> {
@@ -106,7 +91,6 @@ impl Settings {
             alert_range: number(f, d, "alert", "range", 0.0, 128.0)?,
             wake_radius: number(f, d, "sleep", "wake_radius", 0.0, 128.0)?,
             hostile_species: species,
-            uniforms: uniforms(f, d)?,
             armour: ArmourChances {
                 armoured: number(f, d, "armour", "armoured", 0.0, 1.0)?,
                 slots: [

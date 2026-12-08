@@ -100,6 +100,11 @@ server at the end. Never touch the dev server.
       hat hidden in pass 3). Check in game, first: a plains guard up close and turning, no flicker between the
       passes (else the fallback of D6, and say so). Screenshot.
       Done: screenshots `102-armed-villagers-skin/21-close-front.png`, `22-close-back.png`, `24-uniform-*.png`: the clothing shows over the robe and the robe over the skin, no flicker seen. The first try showed no clothing: the game's sprite cache (`game/.horizon-cache/resourcepacks/horizon-sprites.cache`) kept the old mod's sprites; it must be cleared when a mod's textures change.
+- [ ] 5.5 The owner's look review (design, "Changes after the owner's look review"): no robe, pads painted in grey
+  iron, the coat after the owner's references, biome tints instead of village colours, heads (face and hair). Unit
+  tests: model parts, the outer layer, armour depth, coat per type with its file, head art and tags. Check in game:
+  one guard at the reference's angles, `screenshots/104-armed-villagers-one-guard/` (with the comparisons). The
+  owner's word on that guard is still open; the other heads, the tints in game and the BSL shots wait for it.
 - [ ] 5.4 Check in game: one guard of each of the seven types (summon villagers with `VillagerData` type, let the
       mod make them guards) shows the vanilla skin and robe of its type; a guard of a mod's type shows plains;
       hoods (snow, desert) show. Screenshots.

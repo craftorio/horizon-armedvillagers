@@ -11,6 +11,8 @@ mod armour;
 #[cfg(test)]
 mod art;
 mod cache;
+#[cfg(test)]
+mod cloth;
 mod draw;
 pub mod face;
 mod kept;
@@ -22,15 +24,9 @@ mod worn;
 
 pub use draw::register as register_layers;
 
-/// The uniform colours we have a clothing texture for.
-pub const UNIFORM_NAMES: [&str; 5] = {
-    let u = passes::UNIFORMS;
-    [u[0].0, u[1].0, u[2].0, u[3].0, u[4].0]
-};
-
 /// The entity type a guard is.
 pub(crate) const VILLAGER: &str = "minecraft:villager";
-/// The villager model's top parts; each takes its children (hat, hat rim, nose, jacket).
+/// The villager model's top parts; each takes its children (hat, hat rim, nose, jacket; the guard model has no jacket).
 pub const VILLAGER_PARTS: [&str; 5] = ["head", "body", "arms", "right_leg", "left_leg"];
 /// What the villager wears and holds, drawn by us for a guard.
 const WORN: [EquipmentRenderSlot; 6] = [

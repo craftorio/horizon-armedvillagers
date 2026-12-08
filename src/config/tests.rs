@@ -27,16 +27,6 @@ fn mage_is_not_a_26_entity() {
 }
 
 #[test]
-fn uniforms_are_known_colours() {
-    let s = Settings::parse(DEFAULT).unwrap();
-    assert_eq!(s.uniforms, ["blue", "red", "green", "brown", "black"]);
-    let one = Settings::parse("[look]\nuniforms = [\"red\"]\n").unwrap();
-    assert_eq!(one.uniforms, ["red"]);
-    assert!(Settings::parse("[look]\nuniforms = [\"pink\"]\n").is_err());
-    assert!(Settings::parse("[look]\nuniforms = []\n").is_err());
-}
-
-#[test]
 fn a_file_changes_only_what_it_names() {
     let s =
         Settings::parse("[guards]\nguards = 2\nvillagers = 5\n[enemies]\nhostile_species = [\"minecraft:zombie\"]\n")

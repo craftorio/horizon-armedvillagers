@@ -52,8 +52,16 @@ pub fn apply(root: &mut ModelPart, p: &Poses) {
     set(root, "left_leg", p.left_leg);
 }
 
-/// The body's parts a draw may hide: the shoulder pads, the quiver and the hat.
-pub const EXTRA: [&str; 4] = [model::PADS[0], model::PADS[1], model::QUIVER, model::HAT];
+/// The body's parts a draw may hide: the quiver, the hat and the clothing's outer layer.
+pub const EXTRA: [&str; 7] = [
+    model::QUIVER,
+    model::HAT,
+    model::OUTER[0],
+    model::OUTER[1],
+    model::OUTER[2],
+    model::OUTER[3],
+    model::OUTER[4],
+];
 
 /// A copy of `tree` with the parts at `hidden` not shown (the draw with `model_part`, when the game keeps no model).
 fn with_hidden(tree: &ModelPart, hidden: &[&str]) -> ModelPart {

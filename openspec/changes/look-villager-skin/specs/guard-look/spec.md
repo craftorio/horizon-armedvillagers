@@ -2,24 +2,30 @@
 
 ### Requirement: The guard's texture follows its villager type
 
-The guard model SHALL be laid out on the vanilla villager's 64 x 64 texture layout and drawn in three passes, in
-this order: the vanilla texture `entity/villager/villager`; the vanilla type layer `entity/villager/type/<type>`
-of the guard's villager type (plains, desert, jungle, savanna, snow, swamp, taiga); and our clothing layer
-`armed_villagers:entity/guard/clothing_<colour>` in the uniform colour of the guard's village. A type with no vanilla texture SHALL use the plains type layer. Vanilla
+The guard model SHALL be a humanoid with the villager's head and nose, two legs and no robe, laid out on the
+vanilla villager's 64 x 64 texture layout and drawn in passes, in this order: the vanilla texture
+`entity/villager/villager`; the vanilla type layer `entity/villager/type/<type>` of the guard's villager type
+(plains, desert, jungle, savanna, snow, swamp, taiga); within 32 blocks our clothing layer
+`armed_villagers:entity/guard/clothing_<type>`, one coat whose cloth is tinted a little by the villager type; and
+within 32 blocks a head pass `armed_villagers:entity/guard/head_<hair>_<face>` when the guard has hair or an eye
+patch. A type with no vanilla texture SHALL use the plains type layer and the plains coat. Vanilla
 textures SHALL be referenced by name and never copied into the mod. A later pass SHALL show over an earlier one
 where its texels are opaque, with no flicker.
 
 #### Scenario: A desert guard
 
 - **WHEN** a guard's villager type is `minecraft:desert`
-- **THEN** it shows the vanilla villager skin, the desert robe and hood, and our clothing over them
+- **THEN** it shows the vanilla villager skin, the desert hood, and our coat over the body and legs
 
-#### Scenario: A village's uniform
+#### Scenario: A coat tinted by type
 
-- **WHEN** a village has several guards
-- **THEN** they all wear clothing of one colour from the config's `[look] uniforms` (blue, red, green, brown,
-  black by default), chosen from the village's place, so it stays the same across restarts; other villages may
-  wear other colours
+- **WHEN** a plains guard and a snow guard stand side by side
+- **THEN** both wear the same coat, the snow one's cloth a little greyer
+
+#### Scenario: A guard keeps its head
+
+- **WHEN** a guard is seen again after a restart
+- **THEN** it has the same hair (bald or hair) and the same face (plain or eye patch), kept in its tags
 
 #### Scenario: A villager type of another mod
 
@@ -29,24 +35,24 @@ where its texels are opaque, with no flicker.
 #### Scenario: A resource pack changes villagers
 
 - **WHEN** a resource pack replaces the vanilla villager textures
-- **THEN** guards show the pack's villager skin and robes under our clothing
+- **THEN** guards show the pack's villager head and hats with our coat
 
 #### Scenario: No flicker between passes
 
 - **WHEN** a player walks around a guard up close
-- **THEN** the clothing stays over the robe and the robe over the skin, with no flicker
+- **THEN** the clothing stays over the type layer and the skin, and the head pass over the head, with no flicker
 
 ### Requirement: The guard's armour and items are shown
 
 The guard SHALL show each armour piece it wears, fitted to the guard model, with the piece's own armour texture,
-its dye and its enchantment glint, with no flicker against the body or the robe. Shoulder pads SHALL show, from
-the clothing texture, when the chest slot is empty. The items in its main hand and off hand SHALL be drawn in its
+its dye and its enchantment glint, with no flicker against the body. Shoulder pads SHALL be painted on the clothing's
+sleeves (no pad boxes), so a chestplate covers them. The items in its main hand and off hand SHALL be drawn in its
 hands. A quiver SHALL show, from the clothing texture, while the main hand holds a bow or a crossbow.
 
 #### Scenario: An armed guard
 
 - **WHEN** a guard wears iron armour and holds an iron sword and a shield
-- **THEN** the iron armour is drawn on the guard model over the robe, the sword in its right hand and the shield in
+- **THEN** the iron armour is drawn on the guard model over the coat, the sword in its right hand and the shield in
   its left
 
 #### Scenario: An enchanted piece
@@ -57,7 +63,7 @@ hands. A quiver SHALL show, from the clothing texture, while the main hand holds
 #### Scenario: No chestplate
 
 - **WHEN** a guard wears no chestplate
-- **THEN** its shoulder pads are drawn with the clothing texture
+- **THEN** its grey iron shoulder pads show, painted on the sleeves of the clothing texture
 
 ### Requirement: The look's cost is bounded
 

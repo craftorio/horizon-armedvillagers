@@ -1,6 +1,6 @@
 //! The guard's armour (design D5): the original's armour mesh (`GuardArmorModel`: a humanoid with its head box at
 //! y -10, so it fits the guard's taller villager head), 0.5 texels larger for the leggings, 1.1 for the chestplate's
-//! body and the boots (vanilla's zombie villager numbers, over the robe) and 1.0 for the rest, on
+//! body (over the villager body, 6 deep) and 1.0 for the rest, on
 //! the 64 x 32 armour textures. One small tree for each slot, with only the parts that slot shows, so a frame sends
 //! no part it does not draw (design D8).
 
@@ -24,11 +24,12 @@ pub const PARTS: [&[&str]; 4] = [
 /// How far each slot's boxes grow: the leggings are the inner layer.
 const GROW: [f32; 4] = [1.0, 1.0, 0.5, 1.0];
 
-/// How far part `name` of slot `i` grows. As vanilla's zombie villager armour: the chestplate's body and the boots
-/// grow 1.1, so they lie over the villager body's robe (6 deep, grown 0.05) and do not flicker against it.
+/// How far part `name` of slot `i` grows. The chestplate's body grows 1.1 (vanilla's zombie villager number), so it
+/// lies over the villager body, 6 deep, and does not flicker against it. The boots grew 1.1 over the robe; with no
+/// robe they are back at vanilla's 1.0.
 fn grow(i: usize, name: &str) -> f32 {
     match (i, name) {
-        (1, "body") | (3, _) => 1.1,
+        (1, "body") => 1.1,
         _ => GROW[i],
     }
 }
@@ -162,18 +163,17 @@ mod tests {
         assert_eq!(names(&trees[3]), ["right_leg", "left_leg"]);
     }
 
-    /// The chestplate's body lies over the robe, the robe over the villager body (design D5).
+    /// The chestplate's body lies over the villager body, 6 deep (design D5).
     #[test]
-    fn the_chestplate_is_deeper_than_the_robe() {
+    fn the_chestplate_is_deeper_than_the_body() {
         let depth = |p: &ModelPart| {
             let zs = p.polygons.iter().flat_map(|f| f.vertices.iter().map(|v| v.pos[2]));
             zs.fold(f32::MIN, f32::max)
         };
         let guard = super::super::model::bake();
         let body = guard.get_child("body").unwrap();
-        let robe = depth(body.get_child("jacket").unwrap());
         let chest = depth(bake()[1].get_child("body").unwrap());
-        assert!(chest > robe && robe > depth(body), "{chest} {robe}");
+        assert!(chest > depth(body), "{chest}");
     }
 
     #[test]

@@ -22,8 +22,8 @@ pub struct GuardLook {
     pub worn: Worn,
     /// Its face variant (`look::face::FACES`).
     pub face: String,
-    /// Its village's uniform colour (`look::passes::UNIFORMS`).
-    pub uniform: String,
+    /// Its hair variant (`look::face::HAIRS`).
+    pub hair: String,
 }
 
 /// The villager type `minecraft:plains` as `plains`; a type of another namespace stays whole.
@@ -39,8 +39,8 @@ pub fn encode(l: &GuardLook) -> Compound {
     c.insert("Variant".into(), Tag::String(l.variant.as_str().into()));
     c.insert("Aggressive".into(), Tag::Byte(i8::from(l.aggressive)));
     c.insert("Swings".into(), Tag::Int(l.swings as i32));
-    c.insert("Uniform".into(), Tag::String(l.uniform.as_str().into()));
     c.insert("Face".into(), Tag::String(l.face.as_str().into()));
+    c.insert("Hair".into(), Tag::String(l.hair.as_str().into()));
     worn::encode(&l.worn, &mut c);
     c
 }
@@ -56,21 +56,18 @@ pub fn decode(c: &Compound) -> GuardLook {
         Some(Tag::Int(n)) => *n as u32,
         _ => 0,
     };
-    let uniform = match c.get(&"Uniform".into()) {
+    let text = |key: &str| match c.get(&key.into()) {
         Some(Tag::String(s)) => s.to_string_lossy(),
         _ => String::new(),
     };
-    let face = match c.get(&"Face".into()) {
-        Some(Tag::String(s)) => s.to_string_lossy(),
-        _ => String::new(),
-    };
+    let (face, hair) = (text("Face"), text("Hair"));
     GuardLook {
         variant,
         aggressive,
         swings,
         worn: worn::decode(c),
-        uniform,
         face,
+        hair,
     }
 }
 
@@ -119,22 +116,33 @@ pub fn clear_hits() {
     }
 }
 
-/// Marks guard `e` with its type, its village's uniform from `uniforms`, and its aggression, and counts the hits it
+/// The variant of `list` guard `e` keeps under `tag`; when it has none, one chosen now and kept in a tag (a mod
+/// cannot read the UUID: seeded from the id and the place, turned by `turn` so the choices are independent).
+fn variant(
+    host: &mut dyn ServerHost,
+    e: EntityRef,
+    tags: &[String],
+    tag: &str,
+    list: &[&'static str],
+    turn: u32,
+) -> &'static str {
+    if let Some(v) = super::face::from_tags(tags.iter().map(String::as_str), tag, list) {
+        return v;
+    }
+    let at = e.position(&*host).unwrap_or_default().map(|v| v.to_bits());
+    let seed = u128::from(e.id()) << 96 ^ u128::from(at[0] ^ at[1].rotate_left(21) ^ at[2].rotate_left(42));
+    let v = super::face::pick(seed.rotate_left(turn), list);
+    let _ = e.add_tag(host, &format!("{tag}{v}"));
+    v
+}
+
+/// Marks guard `e` with its type, its face and hair, and its aggression, and counts the hits it
 /// landed. Writes only on a change.
-pub fn update(host: &mut dyn ServerHost, e: EntityRef, uniforms: &[String]) {
+pub fn update(host: &mut dyn ServerHost, e: EntityRef) {
     let tags = e.tags(&*host).unwrap_or_default();
-    let key = crate::rules::remembered_from_tags(tags.iter().map(String::as_str));
-    let face = match super::face::from_tags(tags.iter().map(String::as_str)) {
-        Some(face) => face,
-        None => {
-            // chosen once, kept in a tag (a mod cannot read the UUID): seeded from the id and the place
-            let at = e.position(&*host).unwrap_or_default().map(|v| v.to_bits());
-            let seed = u128::from(e.id()) << 96 ^ u128::from(at[0] ^ at[1].rotate_left(21) ^ at[2].rotate_left(42));
-            let face = super::face::face_of(seed);
-            let _ = e.add_tag(host, &format!("{}{face}", super::face::TAG));
-            face
-        }
-    };
+    use super::face::{FACE_TAG, FACES, HAIR_TAG, HAIRS};
+    let face = variant(host, e, &tags, FACE_TAG, &FACES, 0);
+    let hair = variant(host, e, &tags, HAIR_TAG, &HAIRS, 61);
     let variant = host
         .merchant(e)
         .and_then(|m| m.villager_type(&*host))
@@ -149,8 +157,8 @@ pub fn update(host: &mut dyn ServerHost, e: EntityRef, uniforms: &[String]) {
         aggressive,
         swings,
         worn: worn::read(host, e),
-        uniform: crate::rules::uniform(key, uniforms),
         face: face.to_owned(),
+        hair: hair.to_owned(),
     };
     if let Some(value) = change(old.as_ref(), new) {
         let _ = LOOK.set(host, holder, value);
@@ -167,8 +175,8 @@ mod tests {
             aggressive,
             swings,
             worn: Worn::default(),
-            uniform: "red".to_owned(),
-            face: "beard".to_owned(),
+            face: "patch".to_owned(),
+            hair: "hair".to_owned(),
         }
     }
 
@@ -183,8 +191,8 @@ mod tests {
         let mut c = Compound::new();
         c.insert("Variant".into(), Tag::String("desert".into()));
         let mut want = look("desert", false, 0);
-        want.uniform = String::new();
         want.face = String::new();
+        want.hair = String::new();
         assert_eq!(decode(&c), want);
         assert_eq!(decode(&Compound::new()), GuardLook::default());
     }

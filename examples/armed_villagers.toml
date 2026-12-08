@@ -34,11 +34,6 @@ chest = 0.56
 legs = 0.75
 feet = 1.0
 
-[look]
-# the colours of the guards' uniforms (their tunics). Each village takes one of them, the same for all its guards,
-# so guards stand out from the villagers' robes. Known colours: blue, red, green, brown, black
-uniforms = ["blue", "red", "green", "brown", "black"]
-
 [enemies]
 # the species a guard hunts without being hit first (creepers are left out on purpose)
 hostile_species = [

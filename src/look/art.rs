@@ -1,13 +1,10 @@
-//! The clothing art made from the model (built only for the tests and `make clothing-art`) (change `look-villager-skin`, design D7): a template that shows where each
-//! face of each box reads the 64 x 64 texture, and our placeholder clothing in each uniform colour. Pure: it reads
-//! the baked model, so the art always matches it. The placeholder follows the style of the owner's tunic reference
-//! (a laced tunic, a belt with an iron buckle, shoulder pads, dark sleeves with a leather band, boots), drawn
-//! by this code; no pixel of the reference, of vanilla or of the original mod is in it.
+//! The template made from the model (built only for the tests and `make clothing-art`; change `look-villager-skin`,
+//! design D7): where each face of each box reads the 64 x 64 texture. Pure: it reads the baked model, so the art
+//! always matches it. The placeholder clothing is `cloth.rs`, the faces `face.rs`.
 
 use mod_api::ModelPart;
 
 use super::model::TEXTURE;
-use super::passes::UNIFORMS;
 
 /// An RGBA image, row by row.
 #[derive(Clone, Debug, PartialEq)]
@@ -141,70 +138,6 @@ pub fn template(tree: &ModelPart) -> Image {
     let mut img = Image::clear(TEXTURE);
     for f in faces(tree, "") {
         img.fill(f.rect, shade(part_colour(&f.part), side_shade(f.side)));
-    }
-    img
-}
-
-const IRON: [u8; 3] = [150, 150, 156];
-/// The pads' copper, as vanilla's copper block: orange-brown, with a lighter edge on top.
-const COPPER: [u8; 3] = [184, 98, 64];
-const COPPER_LIGHT: [u8; 3] = [228, 140, 96];
-const LEATHER: [u8; 3] = [92, 60, 34];
-const BAND: [u8; 3] = [196, 160, 112];
-const SLEEVE: [u8; 3] = [58, 52, 50];
-
-/// The placeholder clothing in tunic colour `tunic`: on the robe a tunic laced at the neck, with a belt and an iron
-/// buckle and a light hem; dark sleeves with a leather band; copper shoulder pads; dark trousers and boots on the
-/// legs; a leather quiver. The head, the hat, the hands and the body under the robe stay clear.
-pub fn clothing(tree: &ModelPart, tunic: [u8; 3]) -> Image {
-    let mut img = Image::clear(TEXTURE);
-    for f in faces(tree, "") {
-        let [x0, y0, x1, y1] = f.rect;
-        let k = side_shade(f.side).min(1.15);
-        match f.part.as_str() {
-            "body/jacket" => {
-                img.fill(f.rect, shade(tunic, k));
-                if matches!(f.side, Side::Up | Side::Down) {
-                    continue;
-                }
-                // the robe is 20 rows: the body's 12, then 8 over the legs
-                img.fill([x0, y0 + 9, x1, y0 + 10], shade(LEATHER, k));
-                img.fill([x0, y1 - 1, x1, y1], shade(BAND, k));
-                if f.side == Side::Front {
-                    let mid = (x0 + x1) / 2;
-                    img.fill([mid - 1, y0 + 9, mid + 1, y0 + 11], shade(IRON, 1.0));
-                    for (i, row) in (y0 + 1..y0 + 7).enumerate() {
-                        let x = if i % 2 == 0 { mid - 1 } else { mid };
-                        img.fill([x, row, x + 1, row + 1], shade(BAND, 1.0));
-                    }
-                }
-            }
-            "right_arm" | "left_arm" if y1 <= 34 => {
-                img.fill(f.rect, shade(SLEEVE, k));
-                if !matches!(f.side, Side::Up | Side::Down) {
-                    img.fill([x0, y1 - 3, x1, y1 - 2], shade(BAND, k));
-                }
-            }
-            "right_leg" | "left_leg" => {
-                img.fill(f.rect, shade(SLEEVE, k * 0.9));
-                if !matches!(f.side, Side::Up | Side::Down) {
-                    img.fill([x0, y1 - 4, x1, y1], shade(LEATHER, k));
-                    img.fill([x0, y1 - 4, x1, y1 - 3], shade(BAND, k * 0.8));
-                } else if f.side == Side::Down {
-                    img.fill(f.rect, shade(LEATHER, 0.6));
-                }
-            }
-            p if p.ends_with("shoulderPad_right") || p.ends_with("shoulderPad_left") => {
-                img.fill(f.rect, shade(COPPER, k));
-                if f.side == Side::Up {
-                    img.fill(f.rect, shade(COPPER_LIGHT, 1.0));
-                } else if f.side != Side::Down {
-                    img.fill([x0, y0, x1, y0 + 1], shade(COPPER_LIGHT, k));
-                }
-            }
-            "body/quiver" => img.fill(f.rect, shade(LEATHER, k)),
-            _ => {}
-        }
     }
     img
 }

@@ -136,7 +136,7 @@ mod tests {
     #[test]
     fn each_posed_part_takes_its_pose_and_extras_their_kept_pose() {
         let tree = super::super::model::bake();
-        let parts = Parts::of(&tree, &["body/quiver", "left_arm/shoulderPad_right", "nope"]);
+        let parts = Parts::of(&tree, &["body/quiver", "head/hat", "nope"]);
         assert_eq!(parts.0.len(), 8);
         let mut poses = REST;
         poses.head = PartPose::rotation(0.3, 0.0, 0.0);
@@ -152,9 +152,7 @@ mod tests {
             .unwrap();
         assert!(!quiver.visible);
         assert_eq!(quiver.pose, kept_pose(&tree, "body/quiver").unwrap());
-        let pad = list
-            .iter()
-            .find(|o| o.index == tree.part_index("left_arm/shoulderPad_right").unwrap());
+        let pad = list.iter().find(|o| o.index == tree.part_index("head/hat").unwrap());
         assert!(pad.unwrap().visible);
     }
 }
