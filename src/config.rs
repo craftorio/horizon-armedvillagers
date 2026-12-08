@@ -149,6 +149,7 @@ impl Settings {
                 guards: count(f, d, "guards", "guards", 0, 20)? as usize,
                 villagers: count(f, d, "guards", "villagers", 1, 100)? as usize,
                 village_radius: number(f, d, "guards", "village_radius", 4.0, 128.0)?,
+                max_per_village: count(f, d, "guards", "max_per_village", 0, 100)? as usize,
             },
             breed_radius: number(f, d, "guards", "breed_radius", 0.0, 64.0)?,
             refill: count(f, d, "guards", "refill_seconds", 0, 100_000)? * 20,

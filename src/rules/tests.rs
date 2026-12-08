@@ -137,6 +137,21 @@ fn the_ratio_follows_the_params() {
 }
 
 #[test]
+fn a_village_has_at_most_six_guards() {
+    let p = Params::default();
+    assert_eq!(guards_for(3, &p), 1);
+    assert_eq!(guards_for(18, &p), 6);
+    assert_eq!(guards_for(30, &p), 6);
+    // a village that has more keeps them: none are missing, none are added
+    let mut village = Village::new([0, 64, 0], true);
+    for i in 0..30 {
+        village.add(v(i, None, [0.0; 3]));
+    }
+    village.guards = (100..108).map(|i| v(i, None, [0.0; 3])).collect();
+    assert_eq!(village.missing(&p), 0);
+}
+
+#[test]
 fn every_second_guard_carries_a_shield() {
     assert_eq!(off_hand(5), Some(SHIELD));
     assert_eq!(off_hand(4), None);

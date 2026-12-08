@@ -5,6 +5,8 @@
 # one guard for every `villagers` villagers of a village, rounded up: 1 and 3 give 2 guards for 4 villagers
 guards = 1
 villagers = 3
+# the most guards a village gets, whatever its size; a village with more keeps them but gets no new ones
+max_per_village = 6
 # how far a guard may be from the villagers of its village, in blocks
 village_radius = 32.0
 # a baby born this close to a guard becomes a guard when it grows up, in blocks
