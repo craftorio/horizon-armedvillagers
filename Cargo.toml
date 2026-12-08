@@ -1,7 +1,7 @@
 [package]
 name = "armed-villagers"
 version = "0.8.0"
-license = "MIT"
+license = "LGPL-3.0-or-later"
 edition = "2024"
 publish = false
 
