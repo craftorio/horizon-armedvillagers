@@ -24,6 +24,8 @@ pub struct Frame {
     /// An item in each hand.
     pub main_item: bool,
     pub off_item: bool,
+    /// Asleep in a bed: the arms lie at the sides, no item is raised, nothing sways.
+    pub sleeping: bool,
 }
 
 /// The poses of the six top parts.
@@ -108,6 +110,9 @@ const GUARDING: f32 = -0.7;
 /// The pose of `f`.
 pub fn pose(f: &Frame) -> Poses {
     let mut p = REST;
+    if f.sleeping {
+        return p;
+    }
     p.head.y_rot = f.head_yaw * DEG;
     p.head.x_rot = f.head_pitch * DEG;
     let swing = f.walk_pos * 0.6662;
@@ -176,6 +181,23 @@ mod tests {
 
     fn close(a: f32, b: f32) -> bool {
         (a - b).abs() < 1e-5
+    }
+
+    #[test]
+    fn a_sleeper_lies_in_the_rest_pose_whatever_it_holds() {
+        let asleep = Frame {
+            sleeping: true,
+            head_yaw: 30.0,
+            walk_pos: 2.0,
+            walk_speed: 1.0,
+            age: 77.0,
+            aggressive: true,
+            main_item: true,
+            off_item: true,
+            attack: 0.5,
+            ..Frame::default()
+        };
+        assert_eq!(pose(&asleep), REST);
     }
 
     #[test]

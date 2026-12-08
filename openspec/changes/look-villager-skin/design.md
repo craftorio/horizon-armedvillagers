@@ -297,3 +297,23 @@ reference only. These points replace the plan where they differ:
   draws it).
 - **Draw order** is our own: the body passes (skin, type layer, clothing, head), the armour from head to feet, then
   the item in the main hand and in the off hand.
+
+## D10. Bug fixes of 2026-12-08: the look that flickered, and the sleeper
+
+- **The cache kept only what a frame had asked for.** The cache was rebuilt each client tick from the villagers that
+  the render hooks had asked about since the last tick. When two ticks ran between two frames (a slow frame, a
+  screenshot), the second tick saw nobody, the cache was empty, and the next frame drew every guard as a plain
+  villager (arms crossed, sword at the face) until a tick read the marks again. In a test scene a guard in view
+  showed the vanilla look on 14 of 29 frames. Now a guard stays in the cache as long as its mark exists (the tick
+  drops only guards whose mark is gone), and a guard that a frame did not ask for is read once, when it is new. A
+  guard that comes into view, is teleported there or is re-equipped has its entry already, so the look is there on
+  the first frame it is drawn.
+- **A sleeper has no weapon and rests its arms.** The layer takes the sleep state from the render state (`pose` is
+  `Sleeping`, or the bed's direction is set). A sleeping guard is posed at rest (arms at its sides, no sway, no raised
+  sword) and its sword and shield are not drawn: held items in a bed stuck up through the covers. Vanilla's villager
+  crosses its arms in a part of its own; our model has two separate arms, so they lie at the sides.
+- **The bed.** The model frame of the game turns and moves the body by the bed's direction for any model. A guard and
+  a plain villager lie in the same place in all four directions (checked in game); the guard that lay on the floor
+  beside its bed in one README shot was not seen again (not a steady state: in 4 directions, with and without the
+  lantern between the beds, guards and plain villagers lie in the bed). Not explained; a plain villager was never
+  seen off its bed either, so there is no sign that the engine is wrong or that the mod is.

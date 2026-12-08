@@ -172,3 +172,15 @@ See the design's last section.
       ideas only; its MIT text is no longer carried.
 - [x] 9.4 The cost against E4 (+3.55 ms for 20 guards): measured once after the swap, +3.81 ms (guards 6.82 ms, plain 3.01 ms, median of 6 benches, a busy machine; raw numbers in `170-armed-villagers-armour-swap/raw-E5-bench.txt`). See the report and `docs/decisions.md` of
       craftorio-launcher.
+
+## 10. Bug fixes of 2026-12-08 (design D10)
+
+- [x] 10.1 A guard stays in the client cache while its mark exists; the tick reads the marks of the guards a frame drew
+      and of the guards the cache does not have yet. Check: a guard teleported in front of the camera showed the
+      vanilla look on 14 of 29 frames before, on none after (`172-armed-villagers-sleep-fix/T1-*.png`, `T2-*.png`);
+      a guard re-equipped in view kept its look on 30 of 30 frames (`T3-*.png`). The cost: +2.66 ms for 20 guards
+      (guards 6.11 ms, plain 3.46 ms, median of 6 benches; the run before measured +3.81 ms).
+- [x] 10.2 A sleeping guard is posed at rest and its sword and shield are not drawn. Check: pure tests; a guard and a
+      plain villager in beds facing north, south, east and west (`after-*.png`).
+- [ ] 10.3 Open: the guard that lay on the floor beside its bed in the README shot of the 171 folder was not seen
+      again; guards and villagers lie in their beds in the four directions. Not explained.

@@ -1,6 +1,9 @@
-//! The client's cache of the guards in view, filled once a client tick (design D2). A frame has no host to read the
-//! world cheaply, so the render hooks note the villagers they are asked for and read the cache; the next tick reads
-//! the mark (`mark::LOOK`) of those villagers. A guard is drawn from the second frame it is in view.
+//! The client's cache of the guards, filled once a client tick (design D2). A frame has no host to read the world
+//! cheaply, so the render hooks read the cache, and each tick reads the mark (`mark::LOOK`) of every guard that
+//! carries one. A guard stays in the cache for as long as its mark exists, whether or not a frame drew it between two
+//! ticks: a cache that kept only the villagers drawn since the last tick lost its guards whenever two ticks ran
+//! between two frames, and the game drew them as plain villagers for those frames. A guard that comes into view
+//! (or is teleported there, or re-equipped) is in the cache already, and its look shows on the first frame.
 //!
 //! A swing starts when a guard's hit counter changes. The tick only notes it; the first frame after starts it on
 //! the frame's clock, so a swing may start a tick late but always plays from its start.
@@ -26,6 +29,12 @@ struct Entry {
     off: Option<ItemStack>,
     /// Within [`NEAR`] blocks of the camera at the last tick.
     near: bool,
+}
+
+/// Whether a tick refreshes the entry of guard `id`: the ones a frame asked for since the last tick (their look may
+/// have changed and they are in view) and the ones the cache does not have yet.
+fn wanted(seen: &HashSet<u32>, cached: bool, id: u32) -> bool {
+    !cached || seen.contains(&id)
 }
 
 /// How near a guard must be for its clothing pass (the owner's rule, 2026-12-08: the look costs more than 1 ms with
@@ -112,35 +121,38 @@ fn near(camera: [f64; 3], at: [f64; 3]) -> bool {
     d <= NEAR * NEAR
 }
 
-/// Each client tick: the marks of the villagers drawn lately.
+/// Each client tick: the marks of the guards. The entry of a guard a frame drew lately is read again; a guard with a
+/// mark that no frame asked for keeps its entry; a guard without a mark is dropped.
 pub fn tick(host: &mut dyn ClientHost) {
     let seen = with(|c| std::mem::take(&mut c.seen));
+    let known: HashSet<u32> = with(|c| c.guards.keys().copied().collect());
     let camera = host.camera().map(|c| c.position);
     let view: &dyn mod_api::Host = &*host;
     let mut marks = Vec::new();
+    let mut alive = HashSet::new();
     if let Ok(rows) = view.query(&LOOK) {
         for row in rows.iter().flatten() {
-            if let AttachmentHolder::Entity(e) = row.holder
-                && seen.contains(&e.id())
-            {
-                let near = match (camera, e.position(view)) {
-                    (Some(c), Some(p)) => near(c, p),
-                    _ => true,
-                };
-                marks.push((e.id(), row.value.clone(), near));
+            let AttachmentHolder::Entity(e) = row.holder else {
+                continue;
+            };
+            alive.insert(e.id());
+            if !wanted(&seen, known.contains(&e.id()), e.id()) {
+                continue;
             }
+            let near = match (camera, e.position(view)) {
+                (Some(c), Some(p)) => near(c, p),
+                _ => true,
+            };
+            marks.push((e.id(), row.value.clone(), near));
         }
     }
     with(|c| {
-        let mut old = std::mem::take(&mut c.guards);
-        c.guards = marks
-            .into_iter()
-            .map(|(id, look, near)| {
-                let mut e = next(old.remove(&id), look);
-                e.near = near;
-                (id, e)
-            })
-            .collect();
+        c.guards.retain(|id, _| alive.contains(id));
+        for (id, look, near) in marks {
+            let mut e = next(c.guards.remove(&id), look);
+            e.near = near;
+            c.guards.insert(id, e);
+        }
     });
     // a held stack is read from its NBT once, when it changes (an unknown item reads as none)
     let read = |nbt: &Option<Compound>| nbt.as_ref().and_then(|n| ItemStack::from_nbt(view, n));
@@ -191,6 +203,14 @@ mod tests {
         assert_eq!(mid.attack, 0.5);
         assert_eq!(drawn(77, 107.0).unwrap().attack, 0.0);
         with(|c| c.guards.remove(&77));
+    }
+
+    #[test]
+    fn a_tick_that_no_frame_drew_before_keeps_a_known_guard_and_reads_a_new_one() {
+        let seen: HashSet<u32> = [5].into_iter().collect();
+        assert!(wanted(&seen, true, 5), "drawn lately: read again");
+        assert!(!wanted(&seen, true, 6), "known and not drawn: kept as it is");
+        assert!(wanted(&seen, false, 7), "not known: read at once, drawn or not");
     }
 
     #[test]

@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use mod_api::{
     BlockEntityDrawContext, EntityRenderLayer, EntityRenderState, ItemDisplayContext, ItemStack, LayerTarget,
-    ModelPart, PartPose, PosedParts, RegisterEntityLayersEvent,
+    ModelPart, PartPose, Pose, PosedParts, RegisterEntityLayersEvent,
 };
 
 use super::cache;
@@ -27,6 +27,11 @@ const HURT: u32 = 0xFF_8080;
 /// The tint of the guard's body: red while `hurt`.
 fn body_tint(hurt: bool) -> u32 {
     if hurt { HURT } else { 0xFF_FFFF }
+}
+
+/// Whether a guard lies in a bed: the game says `Sleeping` or gives the bed's direction.
+fn is_asleep(pose: Pose, in_bed: bool) -> bool {
+    pose == Pose::Sleeping || in_bed
 }
 
 /// The guard model and the four armour trees, baked once on the first draw that has no kept models.
@@ -123,6 +128,7 @@ impl EntityRenderLayer for GuardLayer {
         let Some(g) = cache::drawn(entity.id, d.animation_time()) else {
             return Ok(());
         };
+        let asleep = is_asleep(living.pose, living.bed_orientation.is_some());
         let poses = pose::pose(&Frame {
             head_yaw: living.y_rot,
             head_pitch: living.x_rot,
@@ -133,6 +139,7 @@ impl EntityRenderLayer for GuardLayer {
             aggressive: g.look.aggressive,
             main_item: g.main.is_some(),
             off_item: g.off.is_some(),
+            sleeping: asleep,
         });
         d.model_frame();
         d.translate([0.0, FEET, 0.0]);
@@ -162,6 +169,10 @@ impl EntityRenderLayer for GuardLayer {
                 armour::draw(trees, &poses, &g.look.worn, d);
             }
         }
+        // a sleeper keeps its sword and shield out of the bed: they are not drawn
+        if asleep {
+            return Ok(());
+        }
         let seed = entity.id as i32;
         if let Some(stack) = &g.main {
             held(
@@ -190,6 +201,14 @@ pub fn register(event: &mut RegisterEntityLayersEvent<'_>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_guard_in_a_bed_is_asleep_by_pose_or_by_bed() {
+        assert!(is_asleep(Pose::Sleeping, false));
+        assert!(is_asleep(Pose::Standing, true));
+        assert!(!is_asleep(Pose::Standing, false));
+        assert!(!is_asleep(Pose::Crouching, false));
+    }
 
     #[test]
     fn a_hurt_guard_is_tinted_red_and_a_well_one_is_not() {

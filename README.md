@@ -133,7 +133,7 @@ shows all four layers; farther away only the vanilla skin, the villager type lay
 
 ## Sleep, and waking on danger
 
-![Two guards asleep in red beds on a stone slab at night, each with its sword beside it.](docs/images/night-bed.webp)
+![Two guards asleep in red beds side by side at night, a lantern between them, their swords put away.](docs/images/night-bed.webp)
 
 *Guards sleep at night as villagers do.*
 
