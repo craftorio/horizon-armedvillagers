@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""The guard's clothing and hair, sampled from the owner's reference picture (made by the owner, so its pixels may be
+"""The guard's clothing, sampled from the owner's reference picture (made by the owner, so its pixels may be
 used; docs/clothing-layout.md).
 
     python3 -I tools/clothing-from-reference.py <guard-villager-hair-reference.png>
 
 Run it after `make clothing-art` (which writes the template and the eye patch): it overwrites every
-clothing_<type>.png and the hair of head_hair_*.png in assets/armed_villagers/textures/entity/guard/.
+clothing_<type>.png in assets/armed_villagers/textures/entity/guard/. Guards are bald (the owner, 2026-12-08), so
+the reference's hair is not used.
 
 The reference shows the figure flat from the front and the back (top right) and from both sides (bottom right). Each
 view is cut into a texel grid (16 x 34 for front and back: arms, body and head, legs; the side views head 8, arm and
@@ -79,19 +80,6 @@ def side_grid(im, view, part, cols):
             row.append(tuple(sorted(p[i] for p in box)[len(box) // 2] for i in range(3)))
         grid.append(row)
     return grid
-
-
-def front_to_right(g):
-    """A side grid with the guard's front on the right (as a right side face reads), from the head's brow."""
-    dark = lambda p: sum(p) < 200
-    left = sum(dark(g[4][c]) for c in range(3))
-    right = sum(dark(g[4][c]) for c in range(5, 8))
-    return g if right >= left else [row[::-1] for row in g]
-
-
-def is_hair(p):
-    r, g, b = p
-    return 0x60 <= r <= 0xC8 and 0x38 <= g <= 0x80 and b <= 0x48 and r - b > 0x40
 
 
 class Tex:
@@ -211,43 +199,17 @@ def clothing(front, back, side_r, side_l, target, ref_lum):
     return img
 
 
-def hair(img, front, back, side_r, side_l):
-    """The hair on the hat (32, 0), 8 x 10 x 8: the top, the back to row 7, the sides above the ear line (rows 0 to
-    4) and a fringe on rows 0 to 2 of the front, above the brow; only texels that are hair. The head itself stays
-    the villager's (the owner, 2026-12-08: no hair on the face or the cheeks)."""
-    t = Tex(img)
-    for x in range(32, 64):
-        for y in range(0, 18):
-            img.putpixel((x, y), (0, 0, 0, 0))
-    head = range(0, 10)
-    front_hair = lambda r, c: is_hair(front[r][c]) and r < 3
-    t.block(40, 8, front, head, range(4, 12), front_hair)
-    t.block(56, 8, back, head, range(4, 12), lambda r, c: r < 8)
-    t.block(32, 8, side_r, head, range(0, 8), lambda r, c: r < 5 and is_hair(side_r[r][c]))
-    t.block(48, 8, side_l, head, range(0, 8), lambda r, c: r < 5 and is_hair(side_l[r][c]))
-    for x in range(40, 48):
-        for y in range(0, 8):
-            t.put(x, y, back[7 - y][4 + (x - 40)])
-
-
 def main():
     im = Image.open(sys.argv[1]).convert('RGB')
     front = sample(im, *FRONT, 16, ROWS)
     back = sample(im, *BACK, 16, ROWS)
     # side view a and b: limbs 4 wide; the guard's right side is the one whose front is on the right
-    head_a = front_to_right(side_grid(im, 'a', 'head', 8))
-    head_b = front_to_right(side_grid(im, 'b', 'head', 8))
     limb_a = side_grid(im, 'a', 'limb', 4)
     limb_b = side_grid(im, 'b', 'limb', 4)
     coat = [front[r][c] for r in COAT_ROWS for c in range(4, 12) if is_coat(front[r][c])]
     ref_lum = sum(lum(p) for p in coat) / len(coat)
     for name, target in TYPE_COATS.items():
         clothing(front, back, limb_a, limb_b, target, ref_lum).save(os.path.join(GUARD, f'clothing_{name}.png'))
-    for face in ('plain', 'patch'):
-        path = os.path.join(GUARD, f'head_hair_{face}.png')
-        img = Image.open(path).convert('RGBA')
-        hair(img, front, back, head_a, head_b)
-        img.save(path)
 
 
 if __name__ == '__main__':

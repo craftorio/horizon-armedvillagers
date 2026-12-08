@@ -118,13 +118,8 @@ fn clothing_art() {
     let root = env!("CARGO_MANIFEST_DIR");
     std::fs::create_dir_all(format!("{root}/docs/art")).unwrap();
     write(&format!("{root}/docs/art/clothing-template.png"), &template(&tree));
-    use crate::look::face::{FACES, HAIRS, head_art};
-    for hair in HAIRS {
-        for face in FACES.iter().filter(|f| (hair, **f) != ("bald", "plain")) {
-            let path = format!("{root}/assets/armed_villagers/textures/entity/guard/head_{hair}_{face}.png");
-            write(&path, &head_art(&tree, hair, face));
-        }
-    }
+    let path = format!("{root}/assets/armed_villagers/textures/entity/guard/head_bald_patch.png");
+    write(&path, &crate::look::face::head_art(&tree, "patch"));
     for (name, colour) in COATS {
         let path = format!("{root}/assets/armed_villagers/textures/entity/guard/clothing_{name}.png");
         write(&path, &clothing(&tree, colour));

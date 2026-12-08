@@ -6,11 +6,11 @@ villager's head and nose, no robe, two legs:
 1. the vanilla villager skin, `entity/villager/villager`;
 2. the vanilla type layer of its villager type, `entity/villager/type/<type>` (plains for a type vanilla has none
    for): its hat and hood show; our clothing covers its robe on the body and the legs;
-3. within 32 blocks, our clothing, `assets/armed_villagers/textures/entity/guard/clothing_<type>.png`, one for each
+3. within 48 blocks, our clothing, `assets/armed_villagers/textures/entity/guard/clothing_<type>.png`, one for each
    villager type (`plains`, `desert`, `jungle`, `savanna`, `snow`, `swamp`, `taiga`; plains for a type vanilla has
    none for). All seven are the same coat; only the coat's cloth takes the robe colour of vanilla's type texture (the owner,
    2026-12-08);
-4. within 32 blocks, the head: hair and a face mark, see "Heads" below.
+4. within 48 blocks, the head: the eye patch for some guards, see "Heads" below.
 
 The vanilla textures are drawn by name, not shipped: a resource pack that changes villagers changes the guards'
 heads and hats too. A clear texel (alpha 0) shows the passes below it.
@@ -31,14 +31,15 @@ part's colour (lighter on top, darker below and behind). Regions, in texels (x f
 
 ## Heads
 
-A guard has two head variants, chosen once each and kept in tags: the face `gv:f:<face>` (`plain`, or `patch`: one
-eye under a patch on a strap, in the style of vanilla's weaponsmith; no beards or scars, by the owner) and the hair
-`gv:h:<hair>` (`bald` as a villager, or `hair`: light brown shaggy hair with a fringe, after the owner's hair
-reference). They are drawn in one pass of their own over the head within 32 blocks, under a helmet, from
-`assets/armed_villagers/textures/entity/guard/head_<hair>_<face>.png` (no file and no pass for `bald` and
-`plain`). Paint only the head's place (0..32 x 0..18): the top 8..16 x 0..8, the front 8..16 x 8..18 (10 rows: the
-brow on row 3, the eyes on rows 4 and 5, the nose box over the middle of rows 7 to 9), the sides 0..8 and 16..24 on
-rows 8..18, the back 24..32. The strap runs on row 3 and goes under the hair. The head texture is its own file; the clothing pass never draws the hat. A helmet hides the head pass where the helmet is opaque.
+Every guard is bald, as a villager (the owner, 2026-12-08: the hair stood out through a helmet and looked
+unnatural). Its face is chosen once and kept in the tag `gv:f:<face>`: `plain`, or `patch` (one eye under a patch
+on a strap, in the style of vanilla's weaponsmith; no beards or scars, by the owner). The patch is drawn in one pass
+of its own over the head within 48 blocks, under a helmet, from
+`assets/armed_villagers/textures/entity/guard/head_bald_patch.png` (no file and no pass for `plain`). Paint only the
+head's place (0..32 x 0..18): the top 8..16 x 0..8, the front 8..16 x 8..18 (10 rows: the brow on row 3, the eyes on
+rows 4 and 5, the nose box over the middle of rows 7 to 9), the sides 0..8 and 16..24 on rows 8..18, the back
+24..32. The strap runs on row 3. The head texture is its own file; the clothing pass never draws the hat. A helmet
+hides the head pass where the helmet is opaque. An older guard's hair tag `gv:h:` is passed over.
 
 ## Rebuild the art
 
@@ -46,10 +47,10 @@ Two steps, both in `make clothing-art` (`REF` is the owner's reference picture, 
 `../horizon-work/art-refs/armed-villagers/guard-villager-hair-reference.png`):
 
 1. `cargo test clothing_art -- --ignored`: the code (`src/look/art.rs`, `src/look/cloth.rs`, `src/look/face.rs`)
-   writes `docs/art/clothing-template.png`, a drawn placeholder of every `clothing_<type>.png`, and every
-   `head_<hair>_<face>.png` (the eye patch on the head, a drawn placeholder of the hair on the hat).
-2. `python3 -I tools/clothing-from-reference.py <REF>` overwrites every `clothing_<type>.png` and the hair of
-   `head_hair_*.png` with texels sampled from the reference's flat views: front and back from the top-right pair,
+   writes `docs/art/clothing-template.png`, a drawn placeholder of every `clothing_<type>.png`, and
+   `head_bald_patch.png` (the eye patch on the head).
+2. `python3 -I tools/clothing-from-reference.py <REF>` overwrites every `clothing_<type>.png` with texels sampled
+   from the reference's flat views: front and back from the top-right pair,
    the sides of the head, arms and legs from the bottom-right pair. The inner layer takes every texel; the outer
    layer only the pad cap and elbow band, the belt and buckle, the skirt with its trim and hem, and the boot cuffs.
    The coat's cloth takes the main robe colour of each vanilla villager type texture (`TYPE_COATS`: the RGB values

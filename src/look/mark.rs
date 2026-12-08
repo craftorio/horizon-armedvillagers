@@ -22,8 +22,6 @@ pub struct GuardLook {
     pub worn: Worn,
     /// Its face variant (`look::face::FACES`).
     pub face: String,
-    /// Its hair variant (`look::face::HAIRS`).
-    pub hair: String,
 }
 
 /// The villager type `minecraft:plains` as `plains`; a type of another namespace stays whole.
@@ -40,7 +38,6 @@ pub fn encode(l: &GuardLook) -> Compound {
     c.insert("Aggressive".into(), Tag::Byte(i8::from(l.aggressive)));
     c.insert("Swings".into(), Tag::Int(l.swings as i32));
     c.insert("Face".into(), Tag::String(l.face.as_str().into()));
-    c.insert("Hair".into(), Tag::String(l.hair.as_str().into()));
     worn::encode(&l.worn, &mut c);
     c
 }
@@ -60,14 +57,13 @@ pub fn decode(c: &Compound) -> GuardLook {
         Some(Tag::String(s)) => s.to_string_lossy(),
         _ => String::new(),
     };
-    let (face, hair) = (text("Face"), text("Hair"));
+    let face = text("Face");
     GuardLook {
         variant,
         aggressive,
         swings,
         worn: worn::decode(c),
         face,
-        hair,
     }
 }
 
@@ -142,13 +138,12 @@ pub fn fighting(aggressive_flag: bool, no_ai: bool) -> bool {
     aggressive_flag && !no_ai
 }
 
-/// Marks guard `e` with its type, its face and hair, and its aggression, and counts the hits it
+/// Marks guard `e` with its type, its face, and its aggression, and counts the hits it
 /// landed. Writes only on a change.
 pub fn update(host: &mut dyn ServerHost, e: EntityRef) {
     let tags = e.tags(&*host).unwrap_or_default();
-    use super::face::{FACE_TAG, FACES, HAIR_TAG, HAIRS};
+    use super::face::{FACE_TAG, FACES};
     let face = variant(host, e, &tags, FACE_TAG, &FACES, 0);
-    let hair = variant(host, e, &tags, HAIR_TAG, &HAIRS, 61);
     let variant = host
         .merchant(e)
         .and_then(|m| m.villager_type(&*host))
@@ -167,7 +162,6 @@ pub fn update(host: &mut dyn ServerHost, e: EntityRef) {
         swings,
         worn: worn::read(host, e),
         face: face.to_owned(),
-        hair: hair.to_owned(),
     };
     if let Some(value) = change(old.as_ref(), new) {
         let _ = LOOK.set(host, holder, value);
@@ -192,7 +186,6 @@ mod tests {
             swings,
             worn: Worn::default(),
             face: "patch".to_owned(),
-            hair: "hair".to_owned(),
         }
     }
 
@@ -208,7 +201,6 @@ mod tests {
         c.insert("Variant".into(), Tag::String("desert".into()));
         let mut want = look("desert", false, 0);
         want.face = String::new();
-        want.hair = String::new();
         assert_eq!(decode(&c), want);
         assert_eq!(decode(&Compound::new()), GuardLook::default());
     }

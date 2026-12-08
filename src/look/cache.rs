@@ -37,9 +37,9 @@ fn wanted(seen: &HashSet<u32>, cached: bool, id: u32) -> bool {
     !cached || seen.contains(&id)
 }
 
-/// How near a guard must be for its clothing pass (the owner's rule, 2026-12-08: the look costs more than 1 ms with
-/// 20 guards, so a guard farther away shows the villager skin, its type layer and its armour only).
-pub const NEAR: f64 = 32.0;
+/// How near a guard must be for its clothing pass (the owner, 2026-12-08: 48 blocks, past that the details are not
+/// seen; a guard farther away shows the villager skin, its type layer and its armour only, which is cheaper).
+pub const NEAR: f64 = 48.0;
 
 /// What a frame draws of a guard.
 #[derive(Clone, Debug)]
@@ -215,8 +215,8 @@ mod tests {
 
     #[test]
     fn the_clothing_pass_is_for_guards_within_32_blocks() {
-        assert!(near([0.0, 64.0, 0.0], [20.0, 64.0, 20.0]));
-        assert!(near([0.0, 64.0, 0.0], [32.0, 64.0, 0.0]));
-        assert!(!near([0.0, 64.0, 0.0], [30.0, 64.0, 12.0]));
+        assert!(near([0.0, 64.0, 0.0], [30.0, 64.0, 30.0]));
+        assert!(near([0.0, 64.0, 0.0], [48.0, 64.0, 0.0]));
+        assert!(!near([0.0, 64.0, 0.0], [40.0, 64.0, 30.0]));
     }
 }

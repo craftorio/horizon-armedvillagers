@@ -13,7 +13,7 @@ pub const TEXTURE: u32 = 64;
 
 /// The clothing's outer layer, as a player skin's second layer (the owner, 2026-12-08): a copy of the body and each
 /// leg grown 0.25 and of each sleeve grown 0.5 (so the shoulders read as wide as the reference), on the robe's free
-/// place of the texture (jacket 0..28 x 38..56, legs 28..44 x 46..62, sleeves 44..60 x 46..58). Drawn only in the clothing pass; the hair lies on the hat (+0.51).
+/// place of the texture (jacket 0..28 x 38..56, legs 28..44 x 46..62, sleeves 44..60 x 46..58). Drawn only in the clothing pass.
 pub const OUTER: [&str; 5] = [
     "body/coat",
     "right_arm/sleeve",
@@ -21,7 +21,7 @@ pub const OUTER: [&str; 5] = [
     "right_leg/pants",
     "left_leg/pants",
 ];
-/// The hat (the hair of the head pass lies on it); the clothing pass leaves it out.
+/// The hat (the villager type layer draws on it); the clothing pass leaves it out.
 pub const HAT: &str = "head/hat";
 
 /// An arm: the sleeve (44, 22) and the hand (44, 38), on the left side mirrored.

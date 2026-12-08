@@ -33,8 +33,7 @@ pub struct Pass {
 }
 
 /// The passes of a guard: the skin and the type layer without the clothing's outer layer; when `near`, the clothing
-/// with its outer layer, without the hat (the head pass draws it); and the head pass (the face on the head, the hair
-/// on the hat).
+/// with its outer layer, without the hat (the head pass draws it); and the head pass (the eye patch on the head).
 pub fn passes(look: &GuardLook, near: bool) -> Vec<Pass> {
     let plain: Vec<&'static str> = OUTER.to_vec();
     let clothing = vec![HAT];
@@ -53,8 +52,8 @@ pub fn passes(look: &GuardLook, near: bool) -> Vec<Pass> {
             sprite: clothing_sprite(&look.variant),
             hidden: clothing,
         });
-        // the face on the head and the hair on the hat, under a helmet: the head alone
-        if let Some(sprite) = head_sprite(&look.hair, &look.face) {
+        // the eye patch on the head, under a helmet: the head alone
+        if let Some(sprite) = head_sprite(&look.face) {
             out.push(Pass {
                 sprite,
                 hidden: vec!["body", "right_arm", "left_arm", "right_leg", "left_leg"],
@@ -93,7 +92,6 @@ mod tests {
         };
         assert_eq!(passes(&look, false).len(), 2, "no clothing far away");
         look.face = "plain".into();
-        look.hair = "bald".into();
         let [skin, kind, cloth] = <[Pass; 3]>::try_from(passes(&look, true)).unwrap();
         assert_eq!(skin.sprite, SKIN);
         assert_eq!(kind.sprite, "entity/villager/type/desert");
@@ -109,11 +107,9 @@ mod tests {
         assert_eq!(passes(&look, true)[2].hidden, [HAT]);
         // a patch: a fourth pass with the head only
         look.face = "patch".into();
-        look.hair = "bald".into();
         let all = passes(&look, true);
         assert_eq!(all[3].sprite, "armed_villagers:entity/guard/head_bald_patch");
         assert!(all[3].hidden.contains(&"body") && !all[3].hidden.contains(&"head"));
-        assert!(!all[3].hidden.contains(&HAT), "the hair lies on the hat");
         assert!(
             !all[2].hidden.iter().any(|h| OUTER.contains(h)),
             "the clothing has its outer layer"

@@ -9,7 +9,7 @@ check:
 	cargo clippy --all-targets -- -D warnings
 	cargo test
 
-# The clothing template and the heads made from the model, then the clothing and the hair sampled from the owner's
+# The clothing template and the eye patch made from the model, then the clothing sampled from the owner's
 # reference picture (docs/clothing-layout.md). REF is its path.
 REF ?= ../horizon-work/art-refs/armed-villagers/guard-villager-hair-reference.png
 clothing-art:
