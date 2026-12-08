@@ -30,8 +30,9 @@ static HITS: Mutex<Vec<Hit>> = Mutex::new(Vec::new());
 
 /// Queues a hit that took health, for the next level tick.
 pub fn record(event: &LivingDamagePostEvent<'_>) {
+    // any damage counts, with or without an attacker (a fall, fire): a hurt guard's rest starts over
     let attacker = u32::try_from(event.source.causing).unwrap_or(0);
-    if attacker == 0 || event.container.health_damage() <= 0.0 {
+    if event.container.health_damage() <= 0.0 {
         return;
     }
     let Ok(victim) = u32::try_from(event.entity) else {
@@ -63,7 +64,9 @@ pub fn run(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], cfg: &Sett
     let mut later = Vec::new();
     for hit in hits {
         if let Some(at) = golem_position(host, level, hit.victim) {
-            call_guards(host, seen, at, hit.attacker, cfg);
+            if hit.attacker != 0 {
+                call_guards(host, seen, at, hit.attacker, cfg);
+            }
             continue;
         }
         let Some(victim) = seen.iter().find(|s| s.villager.id == hit.victim) else {
@@ -77,6 +80,9 @@ pub fn run(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], cfg: &Sett
         };
         if victim.guard {
             super::care::hurt(level, hit.victim, now);
+            continue;
+        }
+        if hit.attacker == 0 {
             continue;
         }
         call_guards(host, seen, victim.villager.pos, hit.attacker, cfg);

@@ -19,6 +19,7 @@ mod alert;
 mod beds;
 mod care;
 mod combat;
+mod foes;
 mod home;
 mod kit;
 mod refill;

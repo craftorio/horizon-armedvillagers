@@ -59,8 +59,6 @@ pub struct Near {
     pub cleric: bool,
     pub smith: bool,
     pub gear_damaged: bool,
-    /// It has a target: no rest in a fight.
-    pub fighting: bool,
 }
 
 /// What to do for one guard now.
@@ -134,12 +132,20 @@ impl Ledger {
             }
         }
         let rested = r.last_hurt.is_none_or(|t| now - t >= i64::from(p.rest_after));
-        if near.hurt && !near.fighting && rested && due(r.last_rest, now, p.rest_interval) {
+        // only damage taken stops the rest (the owner, 2026-12-09): not a target, the guard's own blows, sleep or the
+        // watch
+        if near.hurt && rested && due(r.last_rest, now, p.rest_interval) {
             care.rest_heal = p.rest_heal;
             r.last_rest = Some(now);
         }
         care
     }
+}
+
+/// The health one rest gives: `rest_heal` for a guard of the base max health, and as much more as a level raised
+/// its max (a guard of twice the health heals twice as fast), so a far guard rests back to full as quickly.
+pub fn rest_amount(rest_heal: f32, max: f32, base: f64) -> f32 {
+    rest_heal * (f64::from(max) / base).max(1.0) as f32
 }
 
 /// How much durability to give back to a piece with `damage` taken: no more than it has lost.

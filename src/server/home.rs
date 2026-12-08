@@ -1,5 +1,5 @@
 //! A guard keeps to its village: it chooses its hostile, chases it no farther than the leash, walks back home, gives
-//! up a target it cannot reach, faces the one it fights and patrols when idle. The rules are in `rules::home`; this
+//! up a target it cannot reach, faces the one it fights and patrols on night watch. The rules are in `rules::home`; this
 //! file reads the world and writes the answer.
 //!
 //! The level tick runs after the mobs, so the path and the look set here are the ones a guard follows on its next
@@ -8,7 +8,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
-use mod_api::{LevelRef, LivingRef, ServerHost};
+use mod_api::{LevelRef, ServerHost};
 
 use super::Seen;
 use crate::config::Settings;
@@ -113,17 +113,14 @@ struct State {
     /// The hostiles this guard gave up.
     ignored: Vec<Ignored>,
     next_patrol: i64,
+    /// The target out of sight, and since when.
+    unseen: Option<(u32, i64)>,
 }
 
 static STATES: Mutex<Option<HashMap<LevelRef, HashMap<u32, State>>>> = Mutex::new(None);
 
-/// The hostile mobs of the level, from the last scan.
-struct Hostile {
-    id: u32,
-    foe: Foe,
-    living: LivingRef,
-    on_ground: bool,
-}
+use super::foes::{Hostile, creepers, scan};
+use crate::rules::creeper;
 
 /// How often the level is scanned for hostile mobs and the targets are chosen again, in ticks.
 const SCAN_EVERY: i64 = 5;
@@ -131,44 +128,6 @@ const SCAN_EVERY: i64 = 5;
 const WALK: f64 = 0.6;
 /// The hostiles of the last scan, by level.
 static FOES: Mutex<Option<HashMap<LevelRef, Vec<Hostile>>>> = Mutex::new(None);
-
-fn scan(host: &dyn ServerHost, level: LevelRef, seen: &[Seen], cfg: &Settings) -> Vec<Hostile> {
-    let Some(entities) = level.all_entities(host) else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    for e in entities {
-        let Some(kind) = e.kind(host).map(|k| k.id(host)) else {
-            continue;
-        };
-        let neutral = cfg.neutral_species.contains(&kind);
-        if !neutral && !cfg.hostile_species.contains(&kind) {
-            continue;
-        }
-        let (Some(pos), Some(living)) = (e.position(host), host.living(e)) else {
-            continue;
-        };
-        if living.health(host).unwrap_or(0.0) <= 0.0 {
-            continue;
-        }
-        let aim = host.mob(e).and_then(|m| m.target(host)).map_or(Aim::Other, |t| {
-            let id = t.entity().id();
-            match seen.iter().find(|s| s.villager.id == id) {
-                Some(s) if s.guard => Aim::Guard,
-                Some(_) => Aim::Villager,
-                None if t.entity().kind(host).is_some_and(|k| k.id(host) == "minecraft:player") => Aim::Player,
-                None => Aim::Other,
-            }
-        });
-        out.push(Hostile {
-            id: e.id(),
-            foe: Foe { pos, aim, neutral },
-            living,
-            on_ground: e.on_ground(host).unwrap_or(true),
-        });
-    }
-    out
-}
 
 /// Whether a guard at `guard` can reach a hostile: not one that flies or hovers above its sword.
 fn reachable(guard: [f64; 3], h: &Hostile, p: &HomeParams) -> bool {
@@ -221,6 +180,7 @@ pub fn run(
         .ok()
         .and_then(|mut s| s.as_mut()?.remove(&level))
         .unwrap_or_default();
+    let near = creepers(level);
     let mut kept = HashMap::new();
     for guard in seen.iter().filter(|s| s.guard && s.alive && !s.baby) {
         let id = guard.villager.id;
@@ -237,9 +197,10 @@ pub fn run(
             centre,
             villagers,
             &foes,
+            &near,
             scanned,
             now,
-            day || watch,
+            watch && !day,
             cfg,
         );
         kept.insert(id, st);
@@ -260,6 +221,7 @@ fn one(
     centre: [f64; 3],
     villagers: &[[f64; 3]],
     foes: &[Hostile],
+    near: &[creeper::Creeper],
     scanned: bool,
     now: i64,
     patrols: bool,
@@ -271,10 +233,21 @@ fn one(
         return;
     };
     if living.is_sleeping(host).unwrap_or(false) {
+        // a sleeper keeps no target: an old one would keep it from resting
+        if mob.target(host).is_some() {
+            let _ = mob.set_target(host, None);
+        }
         st.chase = None;
         return;
     }
     let pos = guard.villager.pos;
+    // a creeper near: step back from it, in a fight too, and drop a target that would lead into it
+    if let Some((to, run)) = creeper::flee(pos, near, cfg.creeper_avoid) {
+        let _ = mob.set_target(host, None);
+        st.chase = None;
+        let _ = mob.move_to(host, to, if run { cfg.chase_speed } else { WALK });
+        return;
+    }
     st.returning = home::returning(pos, centre, st.returning, p);
     let target = mob.target(host).filter(|t| t.health(host).unwrap_or(0.0) > 0.0);
     if st.returning {
@@ -297,7 +270,9 @@ fn one(
             return None;
         }
         match foes.iter().find(|h| h.id == tid) {
-            Some(h) if reachable(pos, h, p) => home::rank(&h.foe, centre, villagers, p),
+            Some(h) if reachable(pos, h, p) && !creeper::too_near(h.foe.pos, near, cfg.creeper_avoid) => {
+                home::rank(&h.foe, centre, villagers, p)
+            }
             Some(_) => None,
             None => {
                 let at = t.entity().position(host)?;
@@ -307,7 +282,12 @@ fn one(
     });
     let mut target = target.filter(|_| current.is_some());
     if scanned {
-        let usable: Vec<&Hostile> = foes.iter().filter(|h| !ignored(h.id) && reachable(pos, h, p)).collect();
+        let sees = |h: &Hostile| living.has_line_of_sight(host, h.living.entity()).unwrap_or(false);
+        let usable: Vec<&Hostile> = foes
+            .iter()
+            .filter(|h| !ignored(h.id) && reachable(pos, h, p) && home::may_choose(sees(h), h.foe.aim))
+            .filter(|h| !creeper::too_near(h.foe.pos, near, cfg.creeper_avoid))
+            .collect();
         let list: Vec<Foe> = usable.iter().map(|h| h.foe).collect();
         let best = home::choose(pos, centre, &list, villagers, p);
         if !home::keep(current, best.map(|b| b.1)) {
@@ -328,7 +308,13 @@ fn one(
     let tid = target.entity().id();
     let (chase, give_up) = home::chase(st.chase, tid, distance(at, pos), now, p);
     st.chase = Some(chase);
-    if give_up {
+    // a target out of sight (behind a wall, in a cave under the village) is given up, unless it attacks someone
+    let seen = living.has_line_of_sight(host, target.entity()).unwrap_or(false);
+    let aim = foes.iter().find(|h| h.id == tid).map_or(Aim::Player, |h| h.foe.aim);
+    let was = st.unseen.filter(|(id, _)| *id == tid).map(|(_, t)| t);
+    let (since, lost) = home::lost_from_sight(seen, aim, pos[1], at[1], was, now);
+    st.unseen = since.map(|t| (tid, t));
+    if give_up || lost {
         home::ignore(&mut st.ignored, Ignored { id: tid, pos: at });
         st.chase = None;
         let _ = mob.set_target(host, None);
@@ -336,15 +322,19 @@ fn one(
         return;
     }
     let _ = mob.move_to(host, at, cfg.chase_speed);
-    // face the target, not the player the villager brain looks at
+    if !seen {
+        return;
+    }
+    // face the target it sees, not the player the villager brain looks at
     let eye = [at[0], at[1] + 1.5, at[2]];
     let _ = mob.look_at(host, eye);
     let (yaw, _) = home::look_angles([pos[0], pos[1] + 1.6, pos[2]], eye);
     let _ = guard.entity.set_head_yaw(host, yaw);
 }
 
-/// A guard with no target: back into the village when it strayed, else, by day or on watch at night, a walk to one
-/// of its people now and then.
+/// A guard with no target: back into the village when it strayed; on watch at night, a walk to one of its people now
+/// and then. By day it lives as a villager does (the meeting point, gossip, idle walks), only kept inside the
+/// village (the owner, 2026-12-09: no patrols by day).
 #[allow(clippy::too_many_arguments)]
 fn idle(
     host: &mut dyn ServerHost,

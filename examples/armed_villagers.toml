@@ -16,9 +16,9 @@ breed_radius = 5.0
 refill_seconds = 1200
 # extra walking speed of a guard, added to a villager's own 0.5; 0 walks at a villager's pace
 speed_bonus = 0.0
-# the speed multiplier while a guard runs to its target; 0.5 runs about 2.7 blocks a second, as a vindicator
-# charges (2.6; a zombie 2.4); a guard runs only while it has a target
-chase_speed = 0.5
+# the speed multiplier while a guard runs to its target; 0.66 runs about 4.8 blocks a second, a little faster than
+# its other runs (4.3 walking home or on watch, a villager's panic 4.1; a zombie walks 2.4)
+chase_speed = 0.66
 
 [combat]
 # a guard's max health: a vindicator's 24 (a villager's is 20)
@@ -68,7 +68,8 @@ give_up_seconds = 5
 moved = 1.5
 # a mob in the air more than this many blocks above a guard is out of reach of its sword
 reach_above = 2.5
-# an idle guard walks to one of its village's people this often by day, in seconds (0 turns it off)
+# a guard on watch at night walks to one of its village's people this often, in seconds (0 turns it off); by day
+# an idle guard lives as a villager does and is only kept inside the village
 patrol_seconds = 20
 
 [alert]
@@ -102,45 +103,51 @@ chainmail = 0.25
 iron = 0.15
 
 [enemies]
-# the species a guard hunts without being hit first. Left out on purpose: creepers (a blow makes one blow up in the
-# village; vanilla's iron golem leaves them alone too) and phantoms (they fly out of a sword's reach)
-hostile_species = [
+# the species a guard fights first, without waiting to be hit: the ones that hunt villagers in vanilla (the zombies,
+# and the raiders)
+hunt_species = [
   "minecraft:zombie",
   "minecraft:husk",
-  "minecraft:zombie_villager",
   "minecraft:drowned",
+  "minecraft:zombie_villager",
+  "minecraft:pillager",
+  "minecraft:vindicator",
+  "minecraft:evoker",
+  "minecraft:illusioner",
+  "minecraft:ravager",
+  "minecraft:vex",
+  "minecraft:zoglin",
+]
+# the hostile species that do not hunt villagers: a guard fights one when it comes within `near_villager` blocks of
+# a villager, or while it attacks a villager, a guard or a player near the village
+near_species = [
   "minecraft:skeleton",
   "minecraft:stray",
   "minecraft:bogged",
   "minecraft:wither_skeleton",
   "minecraft:witch",
-  "minecraft:vindicator",
-  "minecraft:evoker",
-  "minecraft:pillager",
-  "minecraft:illusioner",
-  "minecraft:ravager",
-  "minecraft:zoglin",
-  "minecraft:piglin_brute",
   "minecraft:slime",
+  "minecraft:magma_cube",
   "minecraft:silverfish",
-]
-# the species that are neutral until provoked: a guard fights one only while it attacks a villager, a guard or a
-# player in the village, never first (a hit makes an enderman teleport about and fight back)
-neutral_species = [
-  "minecraft:enderman",
+  "minecraft:endermite",
   "minecraft:spider",
   "minecraft:cave_spider",
-  "minecraft:zombified_piglin",
-  "minecraft:piglin",
-  "minecraft:wolf",
-  "minecraft:bee",
-  "minecraft:polar_bear",
-  "minecraft:llama",
-  "minecraft:trader_llama",
-  "minecraft:goat",
-  "minecraft:panda",
-  "minecraft:dolphin",
+  "minecraft:piglin_brute",
+  "minecraft:hoglin",
+  "minecraft:blaze",
+  "minecraft:breeze",
 ]
+near_villager = 5.0
+# the species a guard never fights: a creeper would blow up in the village (guards keep `creeper_avoid` blocks away
+# from one), and the golems are on its side. Any other mob (endermen, wolves, piglins, the mobs of other mods) is
+# fought only while it attacks a villager, a guard or a player near the village
+never_species = [
+  "minecraft:creeper",
+  "minecraft:iron_golem",
+  "minecraft:snow_golem",
+]
+# a guard this near a creeper steps back from it, in a fight too, and runs when it is about to blow up (0 turns it off)
+creeper_avoid = 6.0
 
 [healing]
 # seconds between two care rounds (a cleric's heal, a smith's repair)

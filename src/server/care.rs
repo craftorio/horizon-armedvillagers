@@ -80,7 +80,6 @@ fn look(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], guard: &Seen,
         cleric: near_profession(seen, pos, c.cleric_range, |p| p == care::CLERIC),
         smith: near_profession(seen, pos, c.smith_range, care::is_smith),
         gear_damaged,
-        fighting: host.mob(guard.entity).and_then(|m| m.target(host)).is_some(),
     };
     if !near.hurt && !near.gear_damaged {
         return;
@@ -92,7 +91,8 @@ fn look(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], guard: &Seen,
         return;
     }
     let Some(items) = ITEMS.get() else { return };
-    let heal = plan.cleric_heal + plan.rest_heal;
+    let rest = care::rest_amount(plan.rest_heal, max, cfg.max_health);
+    let heal = plan.cleric_heal + rest;
     if heal > 0.0 {
         let _ = living.heal(host, heal);
     }

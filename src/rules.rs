@@ -7,6 +7,7 @@
 pub mod armour;
 pub mod care;
 pub mod combat;
+pub mod creeper;
 pub mod home;
 pub mod refill;
 pub mod sleep;

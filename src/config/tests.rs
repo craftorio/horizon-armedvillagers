@@ -15,38 +15,38 @@ fn the_default_is_the_plan() {
     assert_eq!(s.alert_range, 32.0);
     assert_eq!((s.wake_radius, s.sleeping_share, s.watch_radius), (16.0, 0.6, 24.0));
     assert_eq!(s.refill, 24_000);
-    assert_eq!((s.breed_radius, s.guard_speed, s.chase_speed), (5.0, 0.0, 0.5));
+    assert_eq!((s.breed_radius, s.guard_speed, s.chase_speed), (5.0, 0.0, 0.66));
     assert_eq!(s.home, crate::rules::home::HomeParams::default());
     for gone in [
         "minecraft:phantom",
         "minecraft:enderman",
         "minecraft:creeper",
         "minecraft:spider",
+        "minecraft:skeleton",
     ] {
-        assert!(!s.hostile_species.contains(&gone.to_owned()), "{gone}");
+        assert!(!s.hunt_species.contains(&gone.to_owned()), "{gone}");
     }
-    assert!(s.neutral_species.contains(&"minecraft:enderman".to_owned()));
+    assert!(s.never_species.contains(&"minecraft:creeper".to_owned()));
     assert_eq!((s.max_health, s.attack_bonus, s.knockback), (24.0, 3.0, 0.5));
     assert!(s.shield);
     assert_eq!(s.levels, crate::rules::combat::LevelParams::default());
-    assert!(s.hostile_species.contains(&"minecraft:zombie".to_owned()));
-    assert!(!s.hostile_species.contains(&"minecraft:creeper".to_owned()));
+    assert!(s.hunt_species.contains(&"minecraft:zombie".to_owned()));
+    assert!(!s.hunt_species.contains(&"minecraft:creeper".to_owned()));
 }
 
 #[test]
 fn mage_is_not_a_26_entity() {
     // `minecraft:mage` is not a vanilla entity of 26.x; the list must not name it.
     let s = Settings::parse(DEFAULT).unwrap();
-    assert!(!s.hostile_species.iter().any(|id| id.ends_with(":mage")));
+    assert!(!s.hunt_species.iter().any(|id| id.ends_with(":mage")));
 }
 
 #[test]
 fn a_file_changes_only_what_it_names() {
-    let s =
-        Settings::parse("[guards]\nguards = 2\nvillagers = 5\n[enemies]\nhostile_species = [\"minecraft:zombie\"]\n")
-            .unwrap();
+    let s = Settings::parse("[guards]\nguards = 2\nvillagers = 5\n[enemies]\nhunt_species = [\"minecraft:zombie\"]\n")
+        .unwrap();
     assert_eq!((s.params.guards, s.params.villagers), (2, 5));
-    assert_eq!(s.hostile_species, vec!["minecraft:zombie".to_owned()]);
+    assert_eq!(s.hunt_species, vec!["minecraft:zombie".to_owned()]);
     assert_eq!(s.params.village_radius, 32.0);
     assert_eq!(s.care, CareParams::default());
 }
@@ -68,8 +68,8 @@ fn a_bad_file_is_refused_with_the_reason() {
         Settings::parse("[guards]\nguards = 1.5\n").unwrap_err(),
         "[guards] guards must be a whole number"
     );
-    assert!(Settings::parse("[enemies]\nhostile_species = [3]\n").is_err());
-    assert!(Settings::parse("[enemies]\nhostile_species = 3\n").is_err());
+    assert!(Settings::parse("[enemies]\nhunt_species = [3]\n").is_err());
+    assert!(Settings::parse("[enemies]\nhunt_species = 3\n").is_err());
 }
 
 #[test]

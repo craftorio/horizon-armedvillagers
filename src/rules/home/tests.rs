@@ -206,3 +206,109 @@ fn a_neutral_mob_is_fought_only_while_it_attacks_someone() {
     // a hostile one that attacks a player counts as any hostile
     assert_eq!(rank(&foe(20.0, Aim::Player), HOME, &[], &P), Some(2));
 }
+
+#[test]
+fn a_monster_out_of_sight_is_not_chosen_unless_it_attacks() {
+    assert!(may_choose(true, Aim::Other));
+    assert!(!may_choose(false, Aim::Other));
+    assert!(may_choose(false, Aim::Villager));
+    assert!(may_choose(false, Aim::Guard));
+    assert!(may_choose(false, Aim::Player));
+}
+
+#[test]
+fn a_target_out_of_sight_is_given_up() {
+    // seen: kept, and the clock is cleared
+    assert_eq!(
+        lost_from_sight(true, Aim::Other, 64.0, 64.0, Some(0), 100),
+        (None, false)
+    );
+    // out of sight on the same level: kept for 2 s, then given up
+    assert_eq!(
+        lost_from_sight(false, Aim::Other, 64.0, 64.0, None, 100),
+        (Some(100), false)
+    );
+    assert_eq!(
+        lost_from_sight(false, Aim::Other, 64.0, 64.0, Some(100), 139),
+        (Some(100), false)
+    );
+    assert_eq!(
+        lost_from_sight(false, Aim::Other, 64.0, 64.0, Some(100), 140),
+        (Some(100), true)
+    );
+    // out of sight in a cave under the guard: given up at once
+    assert_eq!(
+        lost_from_sight(false, Aim::Other, 64.0, 57.0, None, 100),
+        (Some(100), true)
+    );
+    assert_eq!(
+        lost_from_sight(false, Aim::Other, 64.0, 61.5, None, 100),
+        (Some(100), false)
+    );
+    // one that attacks a villager is kept
+    assert_eq!(
+        lost_from_sight(false, Aim::Villager, 64.0, 57.0, None, 100),
+        (None, false)
+    );
+}
+
+#[test]
+fn guards_hunt_only_the_villager_hunters_first() {
+    let cfg = crate::config::Settings::parse(crate::config::DEFAULT).unwrap();
+    let st = |k: &str| {
+        stance(
+            &format!("minecraft:{k}"),
+            &cfg.hunt_species,
+            &cfg.near_species,
+            &cfg.never_species,
+        )
+    };
+    for k in [
+        "zombie",
+        "husk",
+        "drowned",
+        "zombie_villager",
+        "pillager",
+        "vindicator",
+        "evoker",
+        "ravager",
+        "vex",
+    ] {
+        assert_eq!(st(k), Stance::Hunt, "{k}");
+    }
+    for k in [
+        "skeleton",
+        "stray",
+        "bogged",
+        "witch",
+        "slime",
+        "silverfish",
+        "spider",
+        "cave_spider",
+    ] {
+        assert_eq!(st(k), Stance::Near, "{k}");
+    }
+    for k in ["enderman", "wolf", "zombified_piglin", "bee", "cow", "phantom"] {
+        assert_eq!(st(k), Stance::OnAttack, "{k}");
+    }
+    for k in ["creeper", "iron_golem", "snow_golem", "villager", "player"] {
+        assert_eq!(st(k), Stance::Never, "{k}");
+    }
+    // a mob of another mod is fought only while it attacks
+    assert_eq!(stance("othermod:ghoul", &[], &[], &[]), Stance::OnAttack);
+}
+
+#[test]
+fn who_counts_as_a_foe_now() {
+    // a hunter always, by where it is
+    assert_eq!(counts(Stance::Hunt, Aim::Other, false), Some(false));
+    // a skeleton: by a villager, or while it attacks
+    assert_eq!(counts(Stance::Near, Aim::Other, true), Some(false));
+    assert_eq!(counts(Stance::Near, Aim::Other, false), None);
+    assert_eq!(counts(Stance::Near, Aim::Player, false), Some(true));
+    // an enderman: only while it attacks, even beside a villager
+    assert_eq!(counts(Stance::OnAttack, Aim::Other, true), None);
+    assert_eq!(counts(Stance::OnAttack, Aim::Villager, false), Some(true));
+    // a creeper never
+    assert_eq!(counts(Stance::Never, Aim::Villager, true), None);
+}

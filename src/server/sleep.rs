@@ -79,7 +79,7 @@ pub fn run(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], homes: &Ha
         set_danger(level, HashSet::new());
         return;
     }
-    let foes = hostiles(host, level, &cfg.hostile_species);
+    let foes = hostiles(host, level, &cfg.hunt_species);
     let foe_pos: Vec<[f64; 3]> = foes.iter().map(|h| h.pos).collect();
     let mut in_danger = HashSet::new();
     for guard in guards {

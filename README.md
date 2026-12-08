@@ -169,20 +169,31 @@ which is cheaper.
   one, so it does not dither between two.
 - **The leash.** A guard never fights farther than 48 blocks from home. Past that it drops its target and walks back
   until it is well inside the village; a monster that runs off is let go. An idle guard outside the area walks back
-  in, and by day an idle guard walks from one villager to another as a patrol.
+  in; otherwise by day it lives as a villager does: it goes to the meeting point, gossips and wanders.
 - **A villager is hurt.** When a plain villager is hurt by a monster or a player, the guards within 32 blocks of it
   attack the attacker. A guard that is hit calls its mates through the villager's own "hurt by" rule. A hit on an
   iron golem calls the guards as a hit on a villager does; a guard that sleeps is woken first.
-- **Which monsters.** Guards hunt the hostile species of the list in the settings (zombies, skeletons, raiders and
-  more) without being hit first. Creepers are left out (a blow makes one blow up in the village; vanilla's iron golem
-  leaves them alone too), and so are phantoms, which fly out of a sword's reach. Endermen, spiders, wolves, piglins
-  and other mobs that are neutral until provoked are on a second list: a guard fights one only while it attacks a
-  villager, a guard or a player in the village, never first.
+- **Which monsters.** By what vanilla's mobs hunt:
+
+  | Mobs | A guard fights one |
+  |---|---|
+  | The villager hunters: zombies, husks, drowned, zombie villagers, the raiders (pillagers, vindicators, evokers, illusioners, ravagers, vexes), zoglins | first, without waiting |
+  | Other hostiles: skeletons, strays, bogged, witches, slimes, silverfish, spiders and more | when it comes within 5 blocks of a villager, or while it attacks someone of the village |
+  | Neutral mobs (endermen, wolves, piglins, bees...), animals and the mobs of other mods | only while it attacks a villager, a guard or a player near the village |
+  | Creepers, iron golems, snow golems | never |
+
+- **Creepers.** A guard never fights a creeper (a blow makes one blow up in the village; vanilla's iron golem leaves
+  them alone too). A guard within 6 blocks of one steps back from it, in a fight too, and runs when it is about to
+  blow up; it does not go for a monster that stands beside a creeper.
 - **Out of reach.** A guard that does not get nearer to its target for 5 seconds (the target stands across water,
   on a pillar or in a hole) gives it up and leaves it alone until that mob moves away from where it stood or attacks
   someone. A mob in the air more than 2.5 blocks above a guard is never a target. Guards do not walk into water.
-- **How a guard fights.** A guard walks at a villager's pace and runs only to reach its target, about 2.7
-  blocks a second, as a vindicator charges (a zombie walks 2.4). It faces its target, not the player near it, and goes straight at it:
+  A guard does not choose a monster it cannot see (behind a wall, in a cave under the village) unless that
+  monster attacks someone, and gives up a target out of its sight for 2 seconds, or at once when it is out of
+  sight more than 3 blocks below the guard's feet; it then leaves it alone as above. It turns its head only to a
+  target it sees.
+- **How a guard fights.** A guard walks at a villager's pace and runs to reach its target at about 4.8
+  blocks a second, a little faster than it walks home (4.3) or a villager flees (4.1); a zombie walks 2.4. It faces its target, not the player near it, and goes straight at it:
   the villager's own fear of monsters, which made guards run in circles and be bitten from behind, does not move a
   guard that has a target.
 - **Its numbers.** A guard has 24 health, as a vindicator has (a villager has 20). A villager has no attack damage
@@ -225,8 +236,10 @@ Each guard looks around on a regular round (every 4 seconds by default).
 - **A cleric** within 8 blocks heals a hurt guard by 4 health, with heart particles.
 - **A toolsmith, a weaponsmith or an armourer** within 8 blocks gives durability back to the guard's weapon, shield and
   armour: 25 points for each piece.
-- **Rest.** A guard out of a fight (no target) that was not hurt for 10 seconds heals 1 health every 4 seconds,
-  until it is full: from 4 to 24 health in about 80 seconds. It does not eat; it rests.
+- **Rest.** A guard that took no damage for 10 seconds heals 1 health every 4 seconds, up to its full health:
+  from 4 to 24 in about 80 seconds. Nothing else stops it: not a target, its own blows, sleep or the watch. A guard
+  with a level (more health) heals as much more, so it is full as soon: one with 81.6 health went from 5 to 80 in
+  90 seconds. It does not eat; it rests.
 - **Daily limits.** Each guard gets at most 12 cleric heals and 12 smith repairs for each game day. The counts of a
   day are kept in memory, so a restart gives a fresh day.
 
@@ -246,13 +259,13 @@ stay. The default file is [`examples/armed_villagers.toml`](examples/armed_villa
 | `[guards] breed_radius` | `5.0` | A baby born this close to a guard becomes a guard. |
 | `[guards] refill_seconds` | `1200` | A village that lost guards gets one new guard this often (a game day), while no monster is near. |
 | `[guards] speed_bonus` | `0.0` | Extra walking speed of a guard, on top of a villager's own 0.5. |
-| `[guards] chase_speed` | `0.5` | Speed multiplier while a guard runs to its target: about 2.7 blocks/s, a vindicator's charge. |
+| `[guards] chase_speed` | `0.66` | Speed multiplier while a guard runs to its target: about 4.8 blocks/s, a little faster than its other runs. |
 | `[home] radius`, `margin` | `32.0`, `8.0` | The village area round its centre, and the margin outside it in which a monster still counts. |
 | `[home] leash` | `48.0` | A guard never fights farther than this from home; past it, it walks back. |
 | `[home] threat` | `8.0` | A monster this close to a villager is fought first, wherever it is inside the leash. |
 | `[home] give_up_seconds`, `moved` | `5`, `1.5` | A guard that gets no nearer to its target for 5 s gives it up until the mob moves 1.5 blocks or attacks someone. |
 | `[home] reach_above` | `2.5` | A mob in the air more than this above a guard is out of reach. |
-| `[home] patrol_seconds` | `20` | How often an idle guard walks to one of its villagers by day (and a watcher at night). `0` turns it off. |
+| `[home] patrol_seconds` | `20` | How often a guard on watch at night walks to one of its villagers. `0` turns it off. |
 | `[combat] max_health` | `24.0` | A guard's max health (a vindicator's; a villager has 20). |
 | `[combat] attack_bonus` | `3.0` | Added to each blow of a sword, on top of its 5. |
 | `[combat] knockback` | `0.5` | The extra push of a guard's blow. |
@@ -269,14 +282,16 @@ stay. The default file is [`examples/armed_villagers.toml`](examples/armed_villa
 | `[armour] armoured` | `0.4` | The share of guards that wear any armour, 0 to 1. The others wear only their coat. |
 | `[armour] head`, `chest`, `legs`, `feet` | `0.42`, `0.56`, `0.75`, `1.0` | For an armoured guard, the chance of each piece (vanilla's zombie on Normal); at least one is given. |
 | `[armour] leather`, `chainmail`, `iron` | `0.6`, `0.25`, `0.15` | The shares of the materials of each piece; leather is dyed in the coat's colour. |
-| `[enemies] hostile_species` | zombies, skeletons, raiders and more | The species a guard hunts without being hit first (no creepers, no phantoms). |
-| `[enemies] neutral_species` | endermen, spiders, wolves, piglins and more | The species a guard fights only while they attack a villager, a guard or a player in the village. |
+| `[enemies] hunt_species` | zombies, raiders, zoglins | The villager hunters: fought first. |
+| `[enemies] near_species`, `near_villager` | skeletons, witches, spiders and more; `5.0` | Fought within this many blocks of a villager, or while they attack. |
+| `[enemies] never_species` | creeper, iron and snow golems | Never fought. Any other mob is fought only while it attacks someone of the village. |
+| `[enemies] creeper_avoid` | `6.0` | A guard this near a creeper steps back from it. `0` turns it off. |
 | `[healing] interval_seconds` | `4` | Seconds between two care rounds of a guard. |
 | `[healing] cleric_range`, `cleric_heal` | `8.0`, `4.0` | A cleric's reach in blocks and the health it gives. |
 | `[healing] cleric_heals_per_day` | `12` | The most heals one guard gets from clerics in a game day. |
 | `[healing] smith_range`, `smith_repair` | `8.0`, `25` | A smith's reach in blocks and the durability it gives each piece. |
 | `[healing] smith_repairs_per_day` | `12` | The most repairs one guard gets from smiths in a game day. |
-| `[healing] rest_after_seconds`, `rest_heal`, `rest_interval_seconds` | `10`, `1.0`, `4` | A guard with no target and not hurt for 10 s heals 1 every 4 s. |
+| `[healing] rest_after_seconds`, `rest_heal`, `rest_interval_seconds` | `10`, `1.0`, `4` | A guard that took no damage for 10 s heals 1 every 4 s (more with a level's health). |
 
 Each key is explained in the comments of the example file.
 
@@ -351,7 +366,7 @@ and the vanilla villager textures are drawn by name and not shipped.
   | A zombie across a water channel | (the old guard did not go for it) | stopped at the bank, gave up, walked back |
   | A zombie on a pillar | guard stood under it | gave it up, 16 blocks off |
   | A phantom above the village | guard stood under it | left alone, 18 blocks off |
-  | Chase speed (zombie 2.4, vindicator 2.6 blocks/s) | 6.7 blocks/s | 2.8 blocks/s |
+  | Chase speed (zombie 2.4, a guard walking home 4.3, a villager in panic 4.1 blocks/s) | 6.7 blocks/s | 4.8 blocks/s |
   | Rest from 6 health | 20 after 120 s | 28.8 (full) after 90 s |
   | Night: one watcher killed | 7 asleep, nobody awake after | a sleeper woke to watch |
   | Five nights with a wave of zombies (5 before, 6 after) | 35 of 35 guards alive at dawn | 15 of 15 alive |

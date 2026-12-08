@@ -45,9 +45,16 @@ pub struct Settings {
     pub sleeping_share: f64,
     /// At night a guard sleeps only with a watcher this close.
     pub watch_radius: f64,
-    pub hostile_species: Vec<String>,
-    /// The species fought only while they attack a villager, a guard or a player in the village.
-    pub neutral_species: Vec<String>,
+    /// The species fought first: the villager hunters. Others are fought only while they attack (`rules::home::stance`).
+    pub hunt_species: Vec<String>,
+    /// The hostile species fought when near a villager or attacking.
+    pub near_species: Vec<String>,
+    /// A guard this near a creeper steps back from it, in blocks.
+    pub creeper_avoid: f64,
+    /// How near a villager a mob of `near_species` is fought, in blocks.
+    pub near_villager: f64,
+    /// The species never fought.
+    pub never_species: Vec<String>,
     /// Which weapon a guard carries.
     pub weapons: Weapons,
     /// Which guards wear which armour.
@@ -142,7 +149,6 @@ impl Settings {
         let file: Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
         let defaults: Table = DEFAULT.parse().expect("the default config parses");
         let (f, d) = (&file, &defaults);
-        let species = texts(f, d, "enemies", "hostile_species")?;
         let seconds = |key: &str, max: u32| count(f, d, "healing", key, 1, max).map(|s| s * 20);
         Ok(Settings {
             params: Params {
@@ -167,8 +173,11 @@ impl Settings {
             wake_radius: number(f, d, "sleep", "wake_radius", 0.0, 128.0)?,
             sleeping_share: number(f, d, "sleep", "max_sleeping_share", 0.0, 1.0)?,
             watch_radius: number(f, d, "sleep", "watch_radius", 0.0, 128.0)?,
-            hostile_species: species,
-            neutral_species: texts(f, d, "enemies", "neutral_species")?,
+            hunt_species: texts(f, d, "enemies", "hunt_species")?,
+            never_species: texts(f, d, "enemies", "never_species")?,
+            near_species: texts(f, d, "enemies", "near_species")?,
+            near_villager: number(f, d, "enemies", "near_villager", 0.0, 64.0)?,
+            creeper_avoid: number(f, d, "enemies", "creeper_avoid", 0.0, 32.0)?,
             weapons: Weapons {
                 sword: number(f, d, "weapons", "sword", 0.0, 1.0)?,
                 axe: number(f, d, "weapons", "axe", 0.0, 1.0)?,

@@ -23,7 +23,7 @@ pub struct HomeParams {
     pub moved: f64,
     /// A hostile in the air this many blocks above a guard is out of its sword's reach (a phantom).
     pub reach_above: f64,
-    /// Ticks between two patrol walks of an idle guard; 0 turns patrols off.
+    /// Ticks between two patrol walks of a guard on watch at night; 0 turns patrols off.
     pub patrol: u32,
 }
 
@@ -213,6 +213,78 @@ pub fn look_angles(from: [f64; 3], to: [f64; 3]) -> (f32, f32) {
     let yaw = dz.atan2(dx).to_degrees() - 90.0;
     let pitch = -dy.atan2((dx * dx + dz * dz).sqrt()).to_degrees();
     (yaw as f32, pitch as f32)
+}
+
+/// How long, in ticks, a guard keeps a target it cannot see before it gives it up.
+pub const UNSEEN_MAX: i64 = 40;
+/// How far below a guard's feet a target it cannot see is given up at once (a monster in a cave under the
+/// village), in blocks.
+pub const BELOW: f64 = 3.0;
+
+/// Whether a guard may choose a hostile: it sees it, or the hostile attacks one of the village's people now.
+/// The mod API can start a path but cannot tell whether a path reaches the target, so sight stands in for it: a
+/// monster behind a wall or under the ground is not chosen (the owner, 2026-12-09).
+pub fn may_choose(seen: bool, aim: Aim) -> bool {
+    seen || aim != Aim::Other
+}
+
+/// Whether a guard gives up its target now because it cannot see it, and since when it has not seen it. A target
+/// that attacks one of the village's people is kept (the give-up of [`chase`] still holds); another is given up
+/// after [`UNSEEN_MAX`] ticks out of sight, or at once when it is out of sight more than [`BELOW`] blocks below the
+/// guard's feet.
+pub fn lost_from_sight(
+    seen: bool,
+    aim: Aim,
+    feet: f64,
+    foe_y: f64,
+    unseen_since: Option<i64>,
+    now: i64,
+) -> (Option<i64>, bool) {
+    if seen || aim != Aim::Other {
+        return (None, false);
+    }
+    let since = unseen_since.unwrap_or(now);
+    (Some(since), feet - foe_y > BELOW || now - since >= UNSEEN_MAX)
+}
+
+/// How a guard treats a mob of a species (the owner, 2026-12-09: by what vanilla's mobs hunt).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stance {
+    /// A villager hunter (the zombies, the raiders): fought first.
+    Hunt,
+    /// A hostile that does not hunt villagers (a skeleton, a witch...): fought when it comes near a villager or
+    /// attacks someone of the village.
+    Near,
+    /// Any other mob (the neutral ones, the mobs of other mods): fought only while it attacks someone of the village.
+    OnAttack,
+    /// Never fought (a creeper would blow up in the village; golems are on the village's side).
+    Never,
+}
+
+/// The stance toward a mob of `kind`, from the lists of the settings; villagers and players are never fought.
+pub fn stance(kind: &str, hunt: &[String], near: &[String], never: &[String]) -> Stance {
+    let has = |list: &[String]| list.iter().any(|k| k == kind);
+    if matches!(kind, "minecraft:villager" | "minecraft:player") || has(never) {
+        Stance::Never
+    } else if has(hunt) {
+        Stance::Hunt
+    } else if has(near) {
+        Stance::Near
+    } else {
+        Stance::OnAttack
+    }
+}
+
+/// Whether a mob of `stance` counts as a foe now, and if so whether it counts only by whom it attacks (`Some(true)`,
+/// as a neutral one) or by where it is too (`Some(false)`). `by_villager` is true when it stands within
+/// `[enemies] near_villager` of a villager.
+pub fn counts(stance: Stance, aim: Aim, by_villager: bool) -> Option<bool> {
+    match stance {
+        Stance::Hunt => Some(false),
+        Stance::Near if by_villager => Some(false),
+        Stance::Near | Stance::OnAttack => (aim != Aim::Other).then_some(true),
+        Stance::Never => None,
+    }
 }
 
 #[cfg(test)]

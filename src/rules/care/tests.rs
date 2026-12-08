@@ -96,7 +96,6 @@ fn cleric_and_smith_work_in_the_same_round() {
         cleric: true,
         smith: true,
         gear_damaged: true,
-        fighting: false,
     };
     let care = l.plan(1, 100, both, &P);
     assert_eq!((care.cleric_heal, care.smith_repair), (4.0, 25));
@@ -122,16 +121,9 @@ fn a_guard_rests_only_after_a_quiet_while() {
 }
 
 #[test]
-fn a_guard_in_a_fight_does_not_rest_and_one_out_of_it_heals_to_full() {
-    let mut l = Ledger::default();
-    let fighting = Near {
-        hurt: true,
-        fighting: true,
-        ..Near::default()
-    };
-    l.hurt(1, 1000);
-    assert!(l.plan(1, 2000, fighting, &P).is_none());
-    // out of the fight: the default heals 1 each 4 seconds after 10 quiet seconds, 20 health in 80 seconds
+fn a_guard_not_hurt_for_ten_seconds_heals_to_full() {
+    // only a hurt in the last 10 s stops the rest: a target, its own blows, sleep or the watch do not (the care
+    // books know nothing of them); the default heals 1 each 4 seconds after 10 quiet seconds, 20 health in 80 s
     let d = CareParams::default();
     let calm = Near {
         hurt: true,
@@ -185,4 +177,12 @@ fn guards_within_range_answer_nearest_first() {
     assert_eq!(alerted([0.0, 64.0, 0.0], &guards, 32.0), vec![2, 1]);
     assert!(alerted([0.0, 64.0, 0.0], &guards, 0.0).is_empty());
     assert!(alerted([0.0, 64.0, 0.0], &[], 32.0).is_empty());
+}
+
+#[test]
+fn rest_grows_with_the_levelled_max_health() {
+    assert_eq!(rest_amount(1.0, 24.0, 24.0), 1.0);
+    assert_eq!(rest_amount(1.0, 48.0, 24.0), 2.0);
+    // a lower max (a config of less health) never rests slower than the setting
+    assert_eq!(rest_amount(1.0, 20.0, 24.0), 1.0);
 }
