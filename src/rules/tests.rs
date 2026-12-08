@@ -14,8 +14,8 @@ fn arm_once(goals: &mut Vec<&'static str>, targets: &mut Vec<&'static str>) {
     if missing.hurt_by_target {
         targets.push(HURT_BY_TARGET_GOAL);
     }
-    if missing.nearest_target {
-        targets.push(NEAREST_TARGET_GOAL);
+    if missing.old_nearest_target {
+        targets.retain(|t| *t != NEAREST_TARGET_GOAL);
     }
 }
 
@@ -25,7 +25,7 @@ fn repeated_arming_leaves_goal_counts_stable() {
     let mut targets: Vec<&'static str> = Vec::new();
 
     arm_once(&mut goals, &mut targets);
-    assert_eq!((goals.len(), targets.len()), (1, 2));
+    assert_eq!((goals.len(), targets.len()), (1, 1));
     assert_eq!(missing_goals(&goals, &targets), MissingGoals::default());
 
     // The tick re-arms every live guard every tick: a thousand ticks must
@@ -33,7 +33,7 @@ fn repeated_arming_leaves_goal_counts_stable() {
     for _ in 0..1000 {
         arm_once(&mut goals, &mut targets);
     }
-    assert_eq!((goals.len(), targets.len()), (1, 2));
+    assert_eq!((goals.len(), targets.len()), (1, 1));
 }
 
 #[test]
@@ -47,21 +47,21 @@ fn a_reloaded_chunk_gets_its_goals_back() {
         MissingGoals {
             melee: true,
             hurt_by_target: true,
-            nearest_target: true
+            old_nearest_target: false
         }
     );
     arm_once(&mut goals, &mut targets);
     arm_once(&mut goals, &mut targets);
-    assert_eq!((goals.len(), targets.len()), (1, 2));
+    assert_eq!((goals.len(), targets.len()), (1, 1));
 }
 
 #[test]
-fn a_half_armed_guard_only_gains_what_it_lacks() {
+fn a_guard_of_an_older_version_loses_its_nearest_target_goal() {
     let mut goals = vec![MELEE_GOAL];
     let mut targets = vec![NEAREST_TARGET_GOAL];
     arm_once(&mut goals, &mut targets);
     assert_eq!(goals, vec![MELEE_GOAL]);
-    assert_eq!(targets, vec![NEAREST_TARGET_GOAL, HURT_BY_TARGET_GOAL]);
+    assert_eq!(targets, vec![HURT_BY_TARGET_GOAL]);
 }
 
 #[test]

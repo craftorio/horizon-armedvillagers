@@ -96,6 +96,7 @@ fn cleric_and_smith_work_in_the_same_round() {
         cleric: true,
         smith: true,
         gear_damaged: true,
+        fighting: false,
     };
     let care = l.plan(1, 100, both, &P);
     assert_eq!((care.cleric_heal, care.smith_repair), (4.0, 25));
@@ -118,6 +119,33 @@ fn a_guard_rests_only_after_a_quiet_while() {
     // a new hit starts the quiet again
     l.hurt(1, 1900);
     assert!(l.plan(1, 2400, hurt, &P).is_none());
+}
+
+#[test]
+fn a_guard_in_a_fight_does_not_rest_and_one_out_of_it_heals_to_full() {
+    let mut l = Ledger::default();
+    let fighting = Near {
+        hurt: true,
+        fighting: true,
+        ..Near::default()
+    };
+    l.hurt(1, 1000);
+    assert!(l.plan(1, 2000, fighting, &P).is_none());
+    // out of the fight: the default heals 1 each 4 seconds after 10 quiet seconds, 20 health in 80 seconds
+    let d = CareParams::default();
+    let calm = Near {
+        hurt: true,
+        ..Near::default()
+    };
+    let mut l = Ledger::default();
+    l.hurt(1, 0);
+    let mut health = 4.0;
+    let mut t = 0;
+    while health < 24.0 {
+        t += 20;
+        health += l.plan(1, t, calm, &d).rest_heal;
+    }
+    assert_eq!(t, 200 + 19 * 80);
 }
 
 #[test]

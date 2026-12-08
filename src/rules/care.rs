@@ -34,9 +34,9 @@ impl Default for CareParams {
             smith_range: 8.0,
             smith_repair: 25,
             smith_per_day: 12,
-            rest_after: 600,
+            rest_after: 200,
             rest_heal: 1.0,
-            rest_interval: 200,
+            rest_interval: 80,
         }
     }
 }
@@ -59,6 +59,8 @@ pub struct Near {
     pub cleric: bool,
     pub smith: bool,
     pub gear_damaged: bool,
+    /// It has a target: no rest in a fight.
+    pub fighting: bool,
 }
 
 /// What to do for one guard now.
@@ -132,7 +134,7 @@ impl Ledger {
             }
         }
         let rested = r.last_hurt.is_none_or(|t| now - t >= i64::from(p.rest_after));
-        if near.hurt && rested && due(r.last_rest, now, p.rest_interval) {
+        if near.hurt && !near.fighting && rested && due(r.last_rest, now, p.rest_interval) {
             care.rest_heal = p.rest_heal;
             r.last_rest = Some(now);
         }

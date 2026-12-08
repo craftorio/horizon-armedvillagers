@@ -4,9 +4,11 @@
 use std::sync::RwLock;
 
 use crate::rules::Params;
-use crate::rules::armour::ArmourChances;
+use crate::rules::armour::{ArmourChances, Materials};
 use crate::rules::care::CareParams;
 use crate::rules::combat::{LevelMode, LevelParams};
+use crate::rules::home::HomeParams;
+use crate::rules::weapon::Weapons;
 
 /// The file's name. A `Server` config: read by the side that runs the world.
 pub const FILE: &str = "armed_villagers.toml";
@@ -21,6 +23,8 @@ pub use default::DEFAULT;
 pub struct Settings {
     pub params: Params,
     pub breed_radius: f64,
+    /// Ticks between two new guards of a village that lost some.
+    pub refill: u32,
     pub guard_speed: f64,
     pub chase_speed: f64,
     /// A guard's max health (a villager's is 20).
@@ -33,9 +37,19 @@ pub struct Settings {
     pub shield: bool,
     /// Guard levels from the distance to the world spawn.
     pub levels: LevelParams,
+    /// A guard's home: whom it fights and how far it goes.
+    pub home: HomeParams,
     pub alert_range: f64,
     pub wake_radius: f64,
+    /// At most this share of a village's guards sleep at night; the others watch.
+    pub sleeping_share: f64,
+    /// At night a guard sleeps only with a watcher this close.
+    pub watch_radius: f64,
     pub hostile_species: Vec<String>,
+    /// The species fought only while they attack a villager, a guard or a player in the village.
+    pub neutral_species: Vec<String>,
+    /// Which weapon a guard carries.
+    pub weapons: Weapons,
     /// Which guards wear which armour.
     pub armour: ArmourChances,
     pub care: CareParams,
@@ -104,6 +118,24 @@ fn levels(f: &Table, d: &Table) -> Result<LevelParams, String> {
     })
 }
 
+fn home(f: &Table, d: &Table) -> Result<HomeParams, String> {
+    let ticks = |key: &str, min: u32, max: u32| count(f, d, "home", key, min, max).map(|s| s * 20);
+    let p = HomeParams {
+        radius: number(f, d, "home", "radius", 4.0, 128.0)?,
+        margin: number(f, d, "home", "margin", 0.0, 64.0)?,
+        leash: number(f, d, "home", "leash", 4.0, 256.0)?,
+        threat: number(f, d, "home", "threat", 0.0, 64.0)?,
+        give_up: ticks("give_up_seconds", 1, 600)?,
+        moved: number(f, d, "home", "moved", 0.0, 64.0)?,
+        reach_above: number(f, d, "home", "reach_above", 0.0, 64.0)?,
+        patrol: ticks("patrol_seconds", 0, 3600)?,
+    };
+    if p.leash < p.radius {
+        return Err("[home] leash must not be below radius".to_owned());
+    }
+    Ok(p)
+}
+
 impl Settings {
     /// The settings of `text`, a TOML file as [`DEFAULT`]: a key it lacks keeps its default.
     pub fn parse(text: &str) -> Result<Self, String> {
@@ -119,6 +151,7 @@ impl Settings {
                 village_radius: number(f, d, "guards", "village_radius", 4.0, 128.0)?,
             },
             breed_radius: number(f, d, "guards", "breed_radius", 0.0, 64.0)?,
+            refill: count(f, d, "guards", "refill_seconds", 0, 100_000)? * 20,
             guard_speed: number(f, d, "guards", "speed_bonus", 0.0, 2.0)?,
             chase_speed: number(f, d, "guards", "chase_speed", 0.1, 4.0)?,
             max_health: number(f, d, "combat", "max_health", 1.0, 1024.0)?,
@@ -128,9 +161,18 @@ impl Settings {
                 .as_bool()
                 .ok_or("[combat] shield must be true or false")?,
             levels: levels(f, d)?,
+            home: home(f, d)?,
             alert_range: number(f, d, "alert", "range", 0.0, 128.0)?,
             wake_radius: number(f, d, "sleep", "wake_radius", 0.0, 128.0)?,
+            sleeping_share: number(f, d, "sleep", "max_sleeping_share", 0.0, 1.0)?,
+            watch_radius: number(f, d, "sleep", "watch_radius", 0.0, 128.0)?,
             hostile_species: species,
+            neutral_species: texts(f, d, "enemies", "neutral_species")?,
+            weapons: Weapons {
+                sword: number(f, d, "weapons", "sword", 0.0, 1.0)?,
+                axe: number(f, d, "weapons", "axe", 0.0, 1.0)?,
+                axe_bonus: number(f, d, "weapons", "axe_bonus", 0.0, 100.0)?,
+            },
             armour: ArmourChances {
                 armoured: number(f, d, "armour", "armoured", 0.0, 1.0)?,
                 slots: [
@@ -139,6 +181,11 @@ impl Settings {
                     number(f, d, "armour", "legs", 0.0, 1.0)?,
                     number(f, d, "armour", "feet", 0.0, 1.0)?,
                 ],
+                materials: Materials {
+                    leather: number(f, d, "armour", "leather", 0.0, 1.0)?,
+                    chainmail: number(f, d, "armour", "chainmail", 0.0, 1.0)?,
+                    iron: number(f, d, "armour", "iron", 0.0, 1.0)?,
+                },
             },
             care: CareParams {
                 interval: seconds("interval_seconds", 600)?,

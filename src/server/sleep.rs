@@ -2,9 +2,11 @@
 //! it and keeps it awake, and it goes to fight. The rules are in `rules::sleep`; this file reads the world.
 //!
 //! Every half second the level is scanned for hostile mobs. A guard in danger that sleeps is woken with
-//! `living_stop_sleeping` and given the nearest hostile as its target. The guards in danger are kept in a set, and
-//! the `can_continue_sleeping` hook answers `Some(false)` for them, so a guard the villager brain lays down again
-//! is woken again at once. A guard not in danger is left to the brain: the hook answers nothing.
+//! `living_stop_sleeping` and given the nearest hostile as its target. A guard on watch tonight (`Home::watch`:
+//! at most `[sleep] max_sleeping_share` of a village's guards sleep) is woken the same way, and patrols. The guards
+//! in danger or on watch are kept in a set, and the `can_continue_sleeping` hook answers `Some(false)` for them, so
+//! a guard the villager brain lays down again is woken again at once. Any other guard is left to the brain: the
+//! hook answers nothing.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
@@ -12,6 +14,7 @@ use std::sync::Mutex;
 use mod_api::{CanContinueSleepingEvent, LevelRef, LivingRef, ServerHost};
 
 use super::Seen;
+use super::home::Home;
 use crate::config::Settings;
 use crate::rules::sleep;
 
@@ -65,14 +68,14 @@ fn hostiles(host: &dyn ServerHost, level: LevelRef, species: &[String]) -> Vec<H
 }
 
 /// Wakes the sleeping guards that are in danger, and remembers which guards are.
-pub fn run(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], cfg: &Settings) {
+pub fn run(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], homes: &HashMap<u32, Home>, cfg: &Settings) {
     let Some(now) = level.game_time(host) else { return };
     // The whole round runs on one tick in ten, so the brain is not woken against every tick.
     if now % sleep::LOOK_EVERY != 0 {
         return;
     }
     let guards: Vec<&Seen> = seen.iter().filter(|s| s.guard && s.alive && !s.baby).collect();
-    if guards.is_empty() || cfg.wake_radius <= 0.0 {
+    if guards.is_empty() {
         set_danger(level, HashSet::new());
         return;
     }
@@ -87,9 +90,11 @@ pub fn run(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], cfg: &Sett
             .map(|s| s.villager.pos)
             .filter(|p| crate::rules::distance(*p, at) <= cfg.params.village_radius)
             .collect();
-        let Some(near) = sleep::nearest_danger(at, &village, &foe_pos, cfg.wake_radius) else {
+        let near = sleep::nearest_danger(at, &village, &foe_pos, cfg.wake_radius);
+        let watch = homes.get(&guard.villager.id).is_some_and(|h| h.watch);
+        if near.is_none() && !watch {
             continue;
-        };
+        }
         if let Some(uuid) = guard.entity.uuid(host) {
             in_danger.insert(uuid);
         }
@@ -98,7 +103,7 @@ pub fn run(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], cfg: &Sett
         };
         if living.is_sleeping(host).unwrap_or(false) {
             wake(host, guard);
-            if let Some(mob) = host.mob(guard.entity) {
+            if let (Some(near), Some(mob)) = (near, host.mob(guard.entity)) {
                 let _ = mob.set_target(host, Some(foes[near].living));
             }
         }

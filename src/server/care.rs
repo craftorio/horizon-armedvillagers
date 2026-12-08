@@ -80,6 +80,7 @@ fn look(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], guard: &Seen,
         cleric: near_profession(seen, pos, c.cleric_range, |p| p == care::CLERIC),
         smith: near_profession(seen, pos, c.smith_range, care::is_smith),
         gear_damaged,
+        fighting: host.mob(guard.entity).and_then(|m| m.target(host)).is_some(),
     };
     if !near.hurt && !near.gear_damaged {
         return;

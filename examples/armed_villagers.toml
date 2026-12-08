@@ -9,22 +9,33 @@ villagers = 3
 village_radius = 32.0
 # a baby born this close to a guard becomes a guard when it grows up, in blocks
 breed_radius = 5.0
+# a village met for the first time gets all its guards at once. A village that lost guards gets one new guard each
+# refill_seconds (1200: one game day), only while no hostile mob is near; it steps out where a villager stands
+refill_seconds = 1200
 # extra walking speed of a guard, added to a villager's own 0.5; 0 walks at a villager's pace
 speed_bonus = 0.0
-# the speed multiplier while a guard runs to its target: 0.5 x 0.9 = 0.45, about twice a zombie's 0.23 (a
-# vindicator's is 0.35); a guard runs only while it has a target
-chase_speed = 0.9
+# the speed multiplier while a guard runs to its target; 0.5 runs about 2.7 blocks a second, as a vindicator
+# charges (2.6; a zombie 2.4); a guard runs only while it has a target
+chase_speed = 0.5
 
 [combat]
 # a guard's max health: a vindicator's 24 (a villager's is 20)
 max_health = 24.0
-# added to each blow of a guard, on top of its iron sword's 5 (a villager has no attack damage of its own): a blow
-# of 8 kills a zombie in three hits, as a vindicator's axe does in two
+# added to each blow of a guard with a sword, on top of the iron sword's 5 (a villager has no attack damage of its
+# own): a blow of 8 kills a zombie in three hits, as a vindicator's axe does in two
 attack_bonus = 3.0
 # the extra push of a guard's blow (a villager's is 0, a ravager's 1.5)
 knockback = 0.5
 # a guard with a shield blocks blows from its front, except for half a second after its own swing
 shield = true
+
+[weapons]
+# the weapon of a guard, by these shares: an iron sword or an iron axe. Chosen once for each guard and kept
+sword = 0.7
+axe = 0.3
+# added to each blow of a guard with an axe, instead of attack_bonus: the iron axe's own 9 is already a little more
+# than a sword's 5 + 3, and a guard strikes as often with either
+axe_bonus = 0.0
 
 [levels]
 # guards of a far village are stronger, as Craftorio Ascension makes far hostile mobs stronger. "auto": only when
@@ -40,6 +51,24 @@ health_per_level = 0.04
 damage_per_level = 0.03
 armour_per_level = 0.08
 
+[home]
+# a guard's home is the centre of its village (the middle of where its villagers stand). It fights a hostile mob
+# within radius + margin blocks of home, one that attacks a villager or a guard, or one within `threat` blocks of a
+# villager; never one farther than `leash` blocks from home. A guard past the leash drops its target and walks back
+# until it is within half the radius. An idle guard outside the radius walks back in
+radius = 32.0
+margin = 8.0
+leash = 48.0
+threat = 8.0
+# a guard that does not get nearer to its target for this many seconds (across water, on a pillar, in a hole) gives
+# it up and passes it over until the mob moves `moved` blocks from where it stood or attacks a villager or a guard
+give_up_seconds = 5
+moved = 1.5
+# a mob in the air more than this many blocks above a guard is out of reach of its sword
+reach_above = 2.5
+# an idle guard walks to one of its village's people this often by day, in seconds (0 turns it off)
+patrol_seconds = 20
+
 [alert]
 # when a villager is hurt by a mob or a player, the guards of its village within this many blocks of it attack
 # the attacker (0 turns it off)
@@ -49,6 +78,11 @@ range = 32.0
 # guards sleep at night as villagers do. A hostile mob (the list below) within this many blocks of a sleeping
 # guard or of its village wakes the guard and keeps it awake, and it goes to fight (0 turns it off)
 wake_radius = 16.0
+# at night a guard sleeps only when a guard on watch stands within watch_radius blocks of it, so each part of the
+# village keeps a guard awake; and at most max_sleeping_share of a village's guards sleep, rounded down (at least
+# one watches). The watchers patrol the village; who watches turns each night
+watch_radius = 24.0
+max_sleeping_share = 0.6
 
 [armour]
 # the share of guards that wear any armour, 0 to 1; the others wear only their clothing
@@ -59,30 +93,51 @@ head = 0.42
 chest = 0.56
 legs = 0.75
 feet = 1.0
+# what each piece is made of, by these shares: leather dyed in the colour of the guard's coat, chainmail or iron.
+# The material of each piece is chosen once for each guard and kept
+leather = 0.6
+chainmail = 0.25
+iron = 0.15
 
 [enemies]
-# the species a guard hunts without being hit first (creepers are left out on purpose)
+# the species a guard hunts without being hit first. Left out on purpose: creepers (a blow makes one blow up in the
+# village; vanilla's iron golem leaves them alone too) and phantoms (they fly out of a sword's reach)
 hostile_species = [
   "minecraft:zombie",
   "minecraft:husk",
   "minecraft:zombie_villager",
+  "minecraft:drowned",
   "minecraft:skeleton",
   "minecraft:stray",
+  "minecraft:bogged",
   "minecraft:wither_skeleton",
-  "minecraft:spider",
-  "minecraft:cave_spider",
-  "minecraft:enderman",
   "minecraft:witch",
   "minecraft:vindicator",
   "minecraft:evoker",
   "minecraft:pillager",
+  "minecraft:illusioner",
   "minecraft:ravager",
   "minecraft:zoglin",
-  "minecraft:piglin",
   "minecraft:piglin_brute",
-  "minecraft:drowned",
-  "minecraft:phantom",
   "minecraft:slime",
+  "minecraft:silverfish",
+]
+# the species that are neutral until provoked: a guard fights one only while it attacks a villager, a guard or a
+# player in the village, never first (a hit makes an enderman teleport about and fight back)
+neutral_species = [
+  "minecraft:enderman",
+  "minecraft:spider",
+  "minecraft:cave_spider",
+  "minecraft:zombified_piglin",
+  "minecraft:piglin",
+  "minecraft:wolf",
+  "minecraft:bee",
+  "minecraft:polar_bear",
+  "minecraft:llama",
+  "minecraft:trader_llama",
+  "minecraft:goat",
+  "minecraft:panda",
+  "minecraft:dolphin",
 ]
 
 [healing]
@@ -98,8 +153,8 @@ smith_range = 8.0
 smith_repair = 25
 # the most repairs one guard gets from smiths in one game day
 smith_repairs_per_day = 12
-# a guard out of combat (not hurt) for this many seconds heals on its own
-rest_after_seconds = 30
+# a guard out of combat (no target, and not hurt) for this many seconds heals on its own, rest_heal health each
+# rest_interval_seconds, until it is full: from 4 to 24 health in about 80 seconds
+rest_after_seconds = 10
 rest_heal = 1.0
-# seconds between two rests heals
-rest_interval_seconds = 10
+rest_interval_seconds = 4

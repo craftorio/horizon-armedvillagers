@@ -7,7 +7,10 @@
 pub mod armour;
 pub mod care;
 pub mod combat;
+pub mod home;
+pub mod refill;
 pub mod sleep;
+pub mod weapon;
 
 /// The numbers of village grouping, from the config. The ratio is `guards` guards for every `villagers` villagers
 /// of a village, rounded up: 1 for 3 gives 2 guards for 4 villagers. Guards are added on top, never taken from
@@ -30,12 +33,7 @@ impl Default for Params {
     }
 }
 
-pub const SWORD: &str = "minecraft:iron_sword";
 pub const SHIELD: &str = "minecraft:shield";
-pub const HELMET: &str = "minecraft:iron_helmet";
-pub const CHESTPLATE: &str = "minecraft:iron_chestplate";
-pub const LEGGINGS: &str = "minecraft:iron_leggings";
-pub const BOOTS: &str = "minecraft:iron_boots";
 pub const GUARD_TAG: &str = "armed_villagers:guard";
 
 /// The tag prefix each axis of a remembered village point is stored under.
@@ -67,17 +65,18 @@ pub fn remembered_from_tags<'a>(tags: impl IntoIterator<Item = &'a str>) -> Opti
     Some([axes[0]?, axes[1]?, axes[2]?])
 }
 
-/// The goal kinds a guard needs: one on the goal selector, two target goals.
+/// The goal kinds a guard needs: one on the goal selector, one target goal; and the one it must not have.
 pub const MELEE_GOAL: &str = "melee_attack";
 pub const HURT_BY_TARGET_GOAL: &str = "hurt_by_target";
 pub const NEAREST_TARGET_GOAL: &str = "nearest_target";
 
-/// Which guard goals a mob's selectors are still missing.
+/// Which guard goals a mob's selectors are still missing, and whether it has the nearest-target goal of an older
+/// version, which hunted any hostile within its follow range (80 blocks) and must go: `home` chooses the target now.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MissingGoals {
     pub melee: bool,
     pub hurt_by_target: bool,
-    pub nearest_target: bool,
+    pub old_nearest_target: bool,
 }
 
 /// Which guard goals to install, given the kinds already in each selector.
@@ -90,7 +89,7 @@ pub fn missing_goals(goals: &[&str], targets: &[&str]) -> MissingGoals {
     MissingGoals {
         melee: !goals.contains(&MELEE_GOAL),
         hurt_by_target: !targets.contains(&HURT_BY_TARGET_GOAL),
-        nearest_target: !targets.contains(&NEAREST_TARGET_GOAL),
+        old_nearest_target: targets.contains(&NEAREST_TARGET_GOAL),
     }
 }
 
@@ -99,7 +98,7 @@ pub fn guards_for(regular: usize, p: &Params) -> usize {
     (regular * p.guards).div_ceil(p.villagers.max(1))
 }
 
-/// What a guard id holds in its off hand: every guard carries a sword, every second one a shield too. Archers are
+/// What a guard id holds in its off hand: every guard carries a sword or an axe, every second one a shield too. Archers are
 /// a separate mod (OpenSpec change `archers`).
 pub fn off_hand(id: u32) -> Option<&'static str> {
     (id % 2 == 1).then_some(SHIELD)
@@ -311,13 +310,6 @@ pub fn group_villages(
     }
     rebalance(&mut villages, p);
     villages
-}
-
-/// Where the `n`th new guard of a village stands: beside its people.
-pub fn spawn_point(village: &Village, n: usize) -> [f64; 3] {
-    let angle = n as f64 * std::f64::consts::TAU / 6.0;
-    let c = village.centre();
-    [c[0] + angle.cos() * 2.0, c[1] + 1.0, c[2] + angle.sin() * 2.0]
 }
 
 #[cfg(test)]

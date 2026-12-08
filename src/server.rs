@@ -7,8 +7,7 @@
 //! mutable state in the sandboxed guest.
 
 use mod_api::{
-    self, EntityRef, EquipmentSlot, GoalSpec, ItemKey, ItemStack, LivingRef, MobFilter, MobRef, ParticleKey, Registrar,
-    SpawnReason,
+    self, EntityRef, EquipmentSlot, GoalSpec, ItemKey, ItemStack, LivingRef, MobRef, ParticleKey, Registrar,
 };
 use std::sync::OnceLock;
 
@@ -17,20 +16,20 @@ use crate::look;
 use crate::rules::{self, Villager};
 
 mod alert;
+mod beds;
 mod care;
 mod combat;
+mod home;
+mod kit;
+mod refill;
 mod shield;
 mod sleep;
 
 /// Item keys are resolved once at registration, then reused every tick.
 static ITEMS: OnceLock<Items> = OnceLock::new();
 struct Items {
-    sword: ItemKey,
     shield: ItemKey,
-    helmet: ItemKey,
-    chestplate: ItemKey,
-    leggings: ItemKey,
-    boots: ItemKey,
+    armour: kit::Pieces,
     heart: ParticleKey,
     spark: ParticleKey,
 }
@@ -47,6 +46,8 @@ struct Seen {
     remembered: Option<[i32; 3]>,
     /// The profession of a grown villager (`minecraft:cleric`...), when it has one.
     profession: Option<String>,
+    /// Its village has had guards (`rules::refill::GUARDED_TAG`).
+    guarded: bool,
 }
 
 fn remembered_key(host: &dyn mod_api::Host, e: EntityRef) -> Option<[i32; 3]> {
@@ -74,6 +75,7 @@ fn survey(host: &dyn mod_api::ServerHost, level: mod_api::LevelRef) -> Vec<Seen>
         let alive = living.health(host).unwrap_or(0.0) > 0.0;
         let tags = e.tags(host).unwrap_or_default();
         let guard = tags.iter().any(|t| t == rules::GUARD_TAG);
+        let guarded = tags.iter().any(|t| t == rules::refill::GUARDED_TAG);
         // A claimed bed / home / meeting is not exposed as a handle read in the
         // mod API, so villages are found from where villagers stand. The rules'
         // proximity grouping is the same path the original used for hand-built
@@ -91,23 +93,10 @@ fn survey(host: &dyn mod_api::ServerHost, level: mod_api::LevelRef) -> Vec<Seen>
             alive,
             remembered: key,
             profession,
+            guarded,
         });
     }
     out
-}
-
-/// The armour set of guard `s`: the one kept in its tags, else a new one, kept in a tag from then on (a mod cannot
-/// read an entity's UUID, so the first choice is seeded from its id and where it stands; the tag keeps it).
-fn armour_set(host: &mut dyn mod_api::ServerHost, s: &Seen, chances: &rules::armour::ArmourChances) -> u8 {
-    let tags = s.entity.tags(&*host).unwrap_or_default();
-    if let Some(set) = rules::armour::from_tags(tags.iter().map(String::as_str)) {
-        return set;
-    }
-    let [x, y, z] = s.villager.pos.map(|v| v.to_bits());
-    let seed = u128::from(s.villager.id) << 96 ^ u128::from(x ^ y.rotate_left(21) ^ z.rotate_left(42));
-    let set = rules::armour::armour_set(seed, chances);
-    let _ = s.entity.add_tag(host, &rules::armour::tag(set));
-    set
 }
 
 /// Give a new guard its kit: armour, weapon, speed, reach, and combat goals.
@@ -117,21 +106,8 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, cfg: &Settings, s: &Se
         return;
     };
     look::mark::update(host, s.entity);
-    let set = armour_set(host, s, &cfg.armour);
-    let armor = [
-        (EquipmentSlot::Head, items.helmet),
-        (EquipmentSlot::Chest, items.chestplate),
-        (EquipmentSlot::Legs, items.leggings),
-        (EquipmentSlot::Feet, items.boots),
-        (EquipmentSlot::MainHand, items.sword),
-    ];
-    for (i, (slot, key)) in armor.into_iter().enumerate() {
-        // its own set only: a lost piece comes back, a slot outside the set stays empty
-        let kept = i == 4 || rules::armour::wears(set, i);
-        if kept && living.equipment(host, slot).is_none() {
-            let _ = living.set_equipment(host, slot, ItemStack::new(key, 1));
-        }
-    }
+    kit::wear(host, living, s, &items.armour, &cfg.armour);
+    kit::arm_hand(host, living, s, &items.armour, &cfg.weapons);
     if rules::off_hand(id) == Some(rules::SHIELD) && living.equipment(host, EquipmentSlot::OffHand).is_none() {
         let _ = living.set_equipment(host, EquipmentSlot::OffHand, ItemStack::new(items.shield, 1));
     }
@@ -177,17 +153,8 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, cfg: &Settings, s: &Se
     if missing.hurt_by_target {
         let _ = mob.add_target_goal(host, 1, &GoalSpec::HurtByTarget { alert: true });
     }
-    if missing.nearest_target {
-        let _ = mob.add_target_goal(
-            host,
-            2,
-            &GoalSpec::NearestTarget {
-                prey: MobFilter::Species(cfg.hostile_species.clone()),
-                must_see: false,
-                must_reach: false,
-                interval: 5,
-            },
-        );
+    if missing.old_nearest_target {
+        let _ = mob.remove_target_goal(host, rules::NEAREST_TARGET_GOAL);
     }
 }
 
@@ -223,12 +190,6 @@ pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef)
 
     look::mark::clear_hits();
 
-    // A hit on a villager calls the guards; a hurt guard is cared for.
-    sleep::run(host, level, &seen, &cfg);
-    alert::run(host, level, &seen, &cfg);
-    care::run(host, level, &seen, &cfg);
-    combat::run(host, level, &seen, &cfg);
-
     // A baby born near a guard grows into one.
     let guards_near: Vec<[f64; 3]> = seen
         .iter()
@@ -243,11 +204,15 @@ pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef)
             let _ = s.entity.add_tag(host, "gv:heir");
         }
     }
+    // It takes up arms only while it has no job: one that found a job site first stays a worker.
     for s in seen.iter().filter(|s| !s.baby && !s.guard && s.alive) {
         if s.entity.tags(host).unwrap_or_default().iter().any(|t| t == "gv:heir") {
-            let _ = s.entity.add_tag(host, rules::GUARD_TAG);
             let _ = s.entity.remove_tag(host, "gv:heir");
-            arm(host, items, &cfg, s);
+            let row = [(s.villager.id, s.baby, s.alive, s.profession.as_deref())];
+            if !rules::refill::recruits(&row, 1).is_empty() {
+                let _ = s.entity.add_tag(host, rules::GUARD_TAG);
+                arm(host, items, &cfg, s);
+            }
         }
     }
 
@@ -257,9 +222,6 @@ pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef)
         .filter(|s| !s.guard && !s.baby && s.alive)
         .map(|s| s.villager)
         .collect();
-    if regular.is_empty() {
-        return;
-    }
     let guards: Vec<Villager> = seen
         .iter()
         .filter(|s| s.guard && !s.baby && s.alive)
@@ -272,6 +234,18 @@ pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef)
         &cfg.params,
     );
 
+    // A hit on a villager calls the guards; a hurt guard is cared for; each guard keeps to its village, and some keep
+    // watch at night.
+    let day_time = level.day_time(host);
+    let night = home::night(day_time);
+    let homes = home::homes(host, level, &seen, &villages, &cfg, day_time);
+    sleep::run(host, level, &seen, &homes, &cfg);
+    alert::run(host, level, &seen, &cfg);
+    care::run(host, level, &seen, &cfg);
+    combat::run(host, level, &seen, &cfg);
+    home::run(host, level, &seen, &homes, night, &cfg);
+    beds::run(host, level, &seen, night.is_some());
+
     for village in &villages {
         for s in seen
             .iter()
@@ -281,31 +255,7 @@ pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef)
         }
     }
 
-    for village in &villages {
-        for n in 0..village.missing(&cfg.params) {
-            let pos = rules::spawn_point(village, n);
-            let Some(e) = level.spawn_mob(host, "minecraft:villager", pos, SpawnReason::Event) else {
-                continue;
-            };
-            let _ = e.add_tag(host, rules::GUARD_TAG);
-            remember_village(host, e, village.key);
-            let id = e.id();
-            let s = Seen {
-                villager: Villager {
-                    id,
-                    key: Some(village.key),
-                    pos,
-                },
-                entity: e,
-                guard: true,
-                baby: false,
-                alive: true,
-                remembered: Some(village.key),
-                profession: None,
-            };
-            arm(host, items, &cfg, &s);
-        }
-    }
+    refill::run(host, level, &seen, &villages, items, &cfg);
 }
 
 /// Resolves the item and particle keys the guards use, once at registration, and notes whether Craftorio Ascension
@@ -313,12 +263,8 @@ pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef)
 pub(crate) fn register(r: &mut dyn Registrar, ascension: bool) {
     combat::set_ascension(ascension);
     let _ = ITEMS.set(Items {
-        sword: r.item_key(rules::SWORD),
         shield: r.item_key(rules::SHIELD),
-        helmet: r.item_key(rules::HELMET),
-        chestplate: r.item_key(rules::CHESTPLATE),
-        leggings: r.item_key(rules::LEGGINGS),
-        boots: r.item_key(rules::BOOTS),
+        armour: kit::Pieces::register(r),
         heart: r.particle_key("minecraft:heart"),
         spark: r.particle_key("minecraft:happy_villager"),
     });

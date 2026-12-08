@@ -13,8 +13,19 @@ fn the_default_is_the_plan() {
     assert_eq!(s.care, CareParams::default());
     assert_eq!(s.armour, crate::rules::armour::ArmourChances::default());
     assert_eq!(s.alert_range, 32.0);
-    assert_eq!(s.wake_radius, 16.0);
-    assert_eq!((s.breed_radius, s.guard_speed, s.chase_speed), (5.0, 0.0, 0.9));
+    assert_eq!((s.wake_radius, s.sleeping_share, s.watch_radius), (16.0, 0.6, 24.0));
+    assert_eq!(s.refill, 24_000);
+    assert_eq!((s.breed_radius, s.guard_speed, s.chase_speed), (5.0, 0.0, 0.5));
+    assert_eq!(s.home, crate::rules::home::HomeParams::default());
+    for gone in [
+        "minecraft:phantom",
+        "minecraft:enderman",
+        "minecraft:creeper",
+        "minecraft:spider",
+    ] {
+        assert!(!s.hostile_species.contains(&gone.to_owned()), "{gone}");
+    }
+    assert!(s.neutral_species.contains(&"minecraft:enderman".to_owned()));
     assert_eq!((s.max_health, s.attack_bonus, s.knockback), (24.0, 3.0, 0.5));
     assert!(s.shield);
     assert_eq!(s.levels, crate::rules::combat::LevelParams::default());
@@ -73,4 +84,12 @@ fn a_bad_level_mode_or_band_is_refused() {
     assert!(Settings::parse("[levels]\nmin = 10\nmax = 5\n").is_err());
     let s = Settings::parse("[levels]\nmode = \"off\"\n").unwrap();
     assert_eq!(s.levels.mode, crate::rules::combat::LevelMode::Off);
+}
+
+#[test]
+fn the_home_numbers_are_read_and_checked() {
+    let s = Settings::parse("[home]\nradius = 24.0\nleash = 40.0\ngive_up_seconds = 3\npatrol_seconds = 0\n").unwrap();
+    assert_eq!((s.home.radius, s.home.leash, s.home.margin), (24.0, 40.0, 8.0));
+    assert_eq!((s.home.give_up, s.home.patrol), (60, 0));
+    assert!(Settings::parse("[home]\nradius = 50.0\nleash = 40.0\n").is_err());
 }

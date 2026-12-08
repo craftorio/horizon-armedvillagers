@@ -2,15 +2,13 @@
 //!
 //! - **Stats.** The walking speed bonus, the max health and the level's health and armour are set as permanent
 //!   modifiers with our ids, written again only when the guard's level or the config changes.
-//! - **Blow.** A villager has no attack-damage attribute, so its blow is the sword's damage alone. The hit hook
-//!   (`living_incoming_damage`) adds the config's bonus and the level's share to each blow a guard deals.
+//! - **Blow.** A villager has no attack-damage attribute, so its blow is its weapon's damage alone. The hit hook
+//!   (`living_incoming_damage`) adds the config's bonus (a sword's or an axe's) and the level's share to each blow.
 //! - **No job.** A guard is a nitwit: it never takes a job site, so it never becomes a farmer or a smith, and the
 //!   client never draws a profession under the guard look.
 //! - **Shield.** `shield`: a guard with a shield blocks blows from its front.
-//! - **Chase.** A guard is a villager, and the villager brain flees from a hostile mob near it (its panic
-//!   activity) and walks away after each hit. That fights the melee goal, which walks to the target: the guard ran
-//!   in circles and was bitten from behind. The level tick runs after the mobs, so a path to the target set here is
-//!   the one the guard follows on its next tick, whatever the brain chose.
+//! - **Water.** A guard's paths never lead through water (`Water` closed): it does not wade or swim after a
+//!   target. The chase and the walk home are `home`'s.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -134,6 +132,9 @@ fn stats(host: &mut dyn ServerHost, guard: &Seen, cfg: &Settings, bonus: &combat
         bonus.armour,
         AttributeOperation::AddValue,
     );
+    if let Some(mob) = host.mob(guard.entity) {
+        let _ = mob.set_pathfinding_malus(host, mod_api::PathType::Water, -1.0);
+    }
     if let (Some(health), Some(old_max), Some(new_max)) = (health, old_max, living.max_health(host))
         && old_max != new_max
     {
@@ -151,27 +152,12 @@ fn no_job(host: &mut dyn ServerHost, guard: &Seen) {
     }
 }
 
-/// Runs to the guard's target: the path set here is the one the guard follows next tick.
-fn chase(host: &mut dyn ServerHost, guard: &Seen, cfg: &Settings) {
-    let Some(mob) = host.mob(guard.entity) else { return };
-    if host
-        .living(guard.entity)
-        .and_then(|l| l.is_sleeping(host))
-        .unwrap_or(false)
-    {
-        return;
-    }
-    let Some(target) = mob.target(host) else { return };
-    if target.health(host).unwrap_or(0.0) <= 0.0 {
-        return;
-    }
-    let Some(at) = target.entity().position(host) else {
-        return;
-    };
-    if crate::rules::distance(at, guard.villager.pos) > cfg.params.village_radius + 16.0 {
-        return;
-    }
-    let _ = mob.move_to(host, at, cfg.chase_speed);
+/// Whether `guard` holds an axe: its blow gets the axe's bonus, not the sword's.
+fn holds_axe(host: &dyn ServerHost, guard: &Seen) -> bool {
+    host.living(guard.entity)
+        .and_then(|l| l.equipment(host, mod_api::EquipmentSlot::MainHand))
+        .zip(super::ITEMS.get())
+        .is_some_and(|(stack, items)| items.armour.weapon_of(stack.item()) == Some(crate::rules::weapon::Weapon::Axe))
 }
 
 /// Whether `guard` holds a shield in its off hand.
@@ -221,14 +207,17 @@ pub fn run(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], cfg: &Sett
         if guard.profession.as_deref() != Some(NITWIT) {
             no_job(host, guard);
         }
-        chase(host, guard, cfg);
         if cfg.shield && holds_shield(host, guard) {
             holders.insert(id);
         }
         blows.insert(
             id,
             Blow {
-                bonus: cfg.attack_bonus,
+                bonus: if holds_axe(host, guard) {
+                    cfg.weapons.axe_bonus
+                } else {
+                    cfg.attack_bonus
+                },
                 level: bonus.damage,
             },
         );
