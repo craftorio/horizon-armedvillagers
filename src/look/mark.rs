@@ -136,6 +136,12 @@ fn variant(
     v
 }
 
+/// Whether a guard is drawn with its weapon raised: the mob's aggressive flag is cleared by the goal that set it, so a
+/// guard whose AI is off (`NoAI`) would keep a raised weapon for ever after its last fight.
+pub fn fighting(aggressive_flag: bool, no_ai: bool) -> bool {
+    aggressive_flag && !no_ai
+}
+
 /// Marks guard `e` with its type, its face and hair, and its aggression, and counts the hits it
 /// landed. Writes only on a change.
 pub fn update(host: &mut dyn ServerHost, e: EntityRef) {
@@ -148,7 +154,10 @@ pub fn update(host: &mut dyn ServerHost, e: EntityRef) {
         .and_then(|m| m.villager_type(&*host))
         .map(|t| variant_of(&t))
         .unwrap_or_default();
-    let aggressive = host.mob(e).and_then(|m| m.is_aggressive(&*host)).unwrap_or(false);
+    let mob = host.mob(e);
+    let flag = mob.and_then(|m| m.is_aggressive(&*host)).unwrap_or(false);
+    let no_ai = mob.and_then(|m| m.no_ai(&*host)).unwrap_or(false);
+    let aggressive = fighting(flag, no_ai);
     let holder = Holder::Entity(e.id());
     let old = LOOK.get_existing(host, holder).ok().flatten();
     let swings = old.as_ref().map_or(0, |l| l.swings).wrapping_add(take_hits(e.id()));
@@ -168,6 +177,13 @@ pub fn update(host: &mut dyn ServerHost, e: EntityRef) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_guard_with_no_ai_never_fights() {
+        assert!(fighting(true, false));
+        assert!(!fighting(true, true));
+        assert!(!fighting(false, false));
+    }
 
     fn look(variant: &str, aggressive: bool, swings: u32) -> GuardLook {
         GuardLook {

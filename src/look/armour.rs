@@ -1,118 +1,59 @@
-//! The guard's armour (design D5): the original's armour mesh (`GuardArmorModel`: a humanoid with its head box at
-//! y -10, so it fits the guard's taller villager head), 0.5 texels larger for the leggings, 1.1 for the chestplate's
-//! body (over the villager body, 6 deep) and 1.0 for the rest, on
-//! the 64 x 32 armour textures. One small tree for each slot, with only the parts that slot shows, so a frame sends
-//! no part it does not draw (design D8).
+//! The guard's armour (design D5): vanilla's own zombie villager armour layers, baked by name from the game's model
+//! data (`minecraft:zombie_villager#helmet`, `#chestplate`, `#leggings`, `#boots`). They are cut for the villager's
+//! head (10 tall) and 6 deep body, as our guard model is, and they use vanilla's armour textures, dye and glint
+//! (`worn::layers`). No armour mesh of our own is built here.
+//!
+//! Our clothing has an outer layer (design D5, the coat 0.25 over the body, 6.5 deep). Vanilla's chestplate body is
+//! 6.2 deep, so the coat would show through its front and back and flicker. The chestplate's body is therefore drawn
+//! a tenth deeper ([`CHEST_DEPTH`]); the other pieces lie outside the outer layer as they are.
 
-use mod_api::{
-    BlockEntityDrawContext, CubeDeformation, CubeListBuilder, LayerDefinition, MeshDefinition, ModelPart, PartPose,
-};
+use mod_api::{BlockEntityDrawContext, ClientHost, ModelPart};
 
 use super::draw::apply;
 use super::kept::Kept;
 use super::pose::Poses;
 use super::worn::{self, Worn};
 
-/// The parts each armour slot shows (vanilla's `ADULT_ARMOR_PARTS_PER_SLOT`): head, chest, legs, feet.
-pub const PARTS: [&[&str]; 4] = [
-    &["head"],
-    &["body", "right_arm", "left_arm"],
-    &["body", "right_leg", "left_leg"],
-    &["right_leg", "left_leg"],
+/// The vanilla layers of the four slots, head to feet.
+pub const LAYERS: [&str; 4] = [
+    "minecraft:zombie_villager#helmet",
+    "minecraft:zombie_villager#chestplate",
+    "minecraft:zombie_villager#leggings",
+    "minecraft:zombie_villager#boots",
 ];
 
-/// How far each slot's boxes grow: the leggings are the inner layer.
-const GROW: [f32; 4] = [1.0, 1.0, 0.5, 1.0];
+/// How much deeper the chestplate's body is drawn (a scale on z, about the body's middle): vanilla's body is
+/// 6.2 deep (+-3.1), the coat 6.5 (+-3.25); +-3.41 clears it by 0.16 texel.
+pub const CHEST_DEPTH: f32 = 1.1;
 
-/// How far part `name` of slot `i` grows. The chestplate's body grows 1.1 (vanilla's zombie villager number), so it
-/// lies over the villager body, 6 deep, and does not flicker against it. The boots grew 1.1 over the robe; with no
-/// robe they are back at vanilla's 1.0.
-fn grow(i: usize, name: &str) -> f32 {
-    match (i, name) {
-        (1, "body") => 1.1,
-        _ => GROW[i],
+/// The poses a slot's tree is drawn with: the guard's, with the chestplate's body a little deeper.
+pub fn slot_poses(slot: usize, poses: &Poses) -> Poses {
+    let mut p = *poses;
+    if slot == 1 {
+        p.body.z_scale = CHEST_DEPTH;
     }
+    p
 }
 
-fn add(mesh: &mut MeshDefinition, name: &str, grow: CubeDeformation) {
-    let root = mesh.root();
-    let (cubes, pose) = match name {
-        "head" => (
-            CubeListBuilder::create()
-                .tex_offs(0, 0)
-                .add_box_with([-4.0, -10.0, -4.0], [8.0, 8.0, 8.0], grow),
-            PartPose::ZERO,
-        ),
-        "body" => (
-            CubeListBuilder::create()
-                .tex_offs(16, 16)
-                .add_box_with([-4.0, 0.0, -2.0], [8.0, 12.0, 4.0], grow),
-            PartPose::ZERO,
-        ),
-        "right_arm" => (
-            CubeListBuilder::create()
-                .tex_offs(40, 16)
-                .add_box_with([-3.0, -2.0, -2.0], [4.0, 12.0, 4.0], grow),
-            PartPose::offset(-5.0, 2.0, 0.0),
-        ),
-        "left_arm" => (
-            CubeListBuilder::create().tex_offs(40, 16).mirror().add_box_with(
-                [-1.0, -2.0, -2.0],
-                [4.0, 12.0, 4.0],
-                grow,
-            ),
-            PartPose::offset(5.0, 2.0, 0.0),
-        ),
-        "right_leg" => (
-            CubeListBuilder::create()
-                .tex_offs(0, 16)
-                .add_box_with([-2.0, 0.0, -2.0], [4.0, 12.0, 4.0], grow),
-            PartPose::offset(-1.9, 12.0, 0.0),
-        ),
-        _ => (
-            CubeListBuilder::create()
-                .tex_offs(0, 16)
-                .mirror()
-                .add_box_with([-2.0, 0.0, -2.0], [4.0, 12.0, 4.0], grow),
-            PartPose::offset(1.9, 12.0, 0.0),
-        ),
-    };
-    let part = mesh.add_or_replace_child(root, name, cubes, pose);
-    if name == "head" {
-        // the helmet's outer layer (`hat`), at the helmet's own height
-        mesh.add_or_replace_child(
-            part,
-            "hat",
-            CubeListBuilder::create().tex_offs(32, 0).add_box_with(
-                [-4.0, -10.0, -4.0],
-                [8.0, 8.0, 8.0],
-                grow.extend(0.5),
-            ),
-            PartPose::ZERO,
+/// The four armour trees, baked from the game's layers; an error that names the layer the game has none for.
+pub fn bake(host: &dyn ClientHost) -> Result<[ModelPart; 4], String> {
+    let mut trees = Vec::with_capacity(4);
+    for name in LAYERS {
+        trees.push(
+            host.bake_layer(name)
+                .ok_or_else(|| format!("the game has no model layer {name}"))?,
         );
     }
+    trees.try_into().map_err(|_| "four armour trees".to_owned())
 }
 
-/// The armour tree of slot `i` (0 head to 3 feet).
-pub fn layer(i: usize) -> LayerDefinition {
-    let mut mesh = MeshDefinition::new();
-    for name in PARTS[i] {
-        add(&mut mesh, name, CubeDeformation::new(grow(i, name)));
-    }
-    LayerDefinition::create(mesh, 64, 32)
-}
-
-/// The four armour trees, baked.
-pub fn bake() -> [ModelPart; 4] {
-    [0, 1, 2, 3].map(|i| layer(i).bake_root())
-}
-
-/// Draws each armour piece of `worn` on the guard posed as `poses`, with its glint.
+/// Draws each armour piece of `worn` on the guard posed as `poses`, with its glint, by trees sent whole (when the
+/// game keeps no model).
 pub fn draw(trees: &mut [ModelPart; 4], poses: &Poses, worn: &Worn, d: &mut dyn BlockEntityDrawContext) {
     for (i, piece) in worn.armour.iter().enumerate() {
         let Some(piece) = piece else { continue };
         let tree = &mut trees[i];
-        apply(tree, poses);
+        apply(tree, &slot_poses(i, poses));
         for (n, layer) in worn::layers(piece, i == 2).iter().enumerate() {
             let glint = piece.foil && n == 0;
             if glint {
@@ -131,7 +72,7 @@ pub fn draw_kept(trees: &[Kept; 4], poses: &Poses, worn: &Worn, d: &mut dyn Bloc
     for (i, piece) in worn.armour.iter().enumerate() {
         let Some(piece) = piece else { continue };
         let kept = &trees[i];
-        let parts = kept.parts.overrides(poses, &[]);
+        let parts = kept.parts.overrides(&slot_poses(i, poses), &[]);
         for (n, layer) in worn::layers(piece, i == 2).iter().enumerate() {
             let glint = piece.foil && n == 0;
             if glint {
@@ -147,44 +88,34 @@ pub fn draw_kept(trees: &[Kept; 4], poses: &Poses, worn: &Worn, d: &mut dyn Bloc
 
 #[cfg(test)]
 mod tests {
+    use super::super::pose::{Frame, REST, pose};
     use super::*;
 
-    fn names(part: &ModelPart) -> Vec<&str> {
-        part.children().map(|(n, _)| n).collect()
+    #[test]
+    fn the_four_slots_use_vanillas_zombie_villager_layers() {
+        assert_eq!(LAYERS.len(), 4);
+        for (name, part) in LAYERS.iter().zip(["helmet", "chestplate", "leggings", "boots"]) {
+            assert_eq!(*name, format!("minecraft:zombie_villager#{part}"));
+        }
     }
 
     #[test]
-    fn each_slot_shows_only_its_parts() {
-        let trees = bake();
-        assert_eq!(names(&trees[0]), ["head"]);
-        assert_eq!(names(trees[0].get_child("head").unwrap()), ["hat"]);
-        assert_eq!(names(&trees[1]), ["body", "right_arm", "left_arm"]);
-        assert_eq!(names(&trees[2]), ["body", "right_leg", "left_leg"]);
-        assert_eq!(names(&trees[3]), ["right_leg", "left_leg"]);
+    fn only_the_chestplate_body_is_drawn_deeper() {
+        let p = pose(&Frame::default());
+        for slot in [0, 2, 3] {
+            assert_eq!(slot_poses(slot, &p), p);
+        }
+        let chest = slot_poses(1, &p);
+        assert_eq!(chest.body.z_scale, CHEST_DEPTH);
+        assert_eq!(chest.body.x_scale, 1.0);
+        assert_eq!((chest.head, chest.right_arm), (p.head, p.right_arm));
     }
 
-    /// The chestplate's body lies over the villager body, 6 deep (design D5).
+    /// The chestplate's body (+-3.1 of vanilla) must clear the coat of the model (design D5) once scaled.
     #[test]
-    fn the_chestplate_is_deeper_than_the_body() {
-        let depth = |p: &ModelPart| {
-            let zs = p.polygons.iter().flat_map(|f| f.vertices.iter().map(|v| v.pos[2]));
-            zs.fold(f32::MIN, f32::max)
-        };
-        let guard = super::super::model::bake();
-        let body = guard.get_child("body").unwrap();
-        let chest = depth(bake()[1].get_child("body").unwrap());
-        assert!(chest > depth(body), "{chest}");
-    }
-
-    #[test]
-    fn the_leggings_lie_closer_than_the_boots() {
-        let trees = bake();
-        let width = |t: &ModelPart| {
-            let leg = t.get_child("right_leg").unwrap();
-            let xs = leg.polygons.iter().flat_map(|p| p.vertices.iter().map(|v| v.pos[0]));
-            let (lo, hi) = xs.fold((f32::MAX, f32::MIN), |(lo, hi), x| (lo.min(x), hi.max(x)));
-            hi - lo
-        };
-        assert!(width(&trees[2]) < width(&trees[3]));
+    fn the_scaled_chestplate_lies_over_the_coat() {
+        let body_depth = 3.0 + 0.25;
+        assert!(3.1 * CHEST_DEPTH > body_depth + 0.1);
+        assert_eq!(slot_poses(1, &REST).body.z_scale, CHEST_DEPTH);
     }
 }

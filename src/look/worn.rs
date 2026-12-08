@@ -87,14 +87,6 @@ pub fn read(host: &dyn ServerHost, e: EntityRef) -> Worn {
     }
 }
 
-/// The item id of a saved stack (`minecraft:crossbow`).
-pub fn item_id(stack: &Compound) -> Option<String> {
-    match stack.get(&"id".into())? {
-        Tag::String(s) => Some(s.to_string_lossy()),
-        _ => None,
-    }
-}
-
 pub fn encode(w: &Worn, c: &mut Compound) {
     for (name, piece) in NAMES.iter().zip(&w.armour) {
         if let Some(a) = piece {
@@ -231,10 +223,6 @@ mod tests {
         let mut c = Compound::new();
         encode(&w, &mut c);
         assert_eq!(decode(&c), w);
-        assert_eq!(
-            item_id(w.main.as_ref().unwrap()).as_deref(),
-            Some("minecraft:iron_sword")
-        );
     }
 
     #[test]

@@ -1,5 +1,6 @@
-//! The layer on `minecraft:villager` that draws a guard (design D3): our model in three texture passes (the vanilla
-//! skin, its type layer and our clothing, `passes`), its armour and the items in its hands, in vanilla's model frame, so the death tilt and the bed come for free. A layer has no host: it reads the
+//! The layer on `minecraft:villager` that draws a guard (design D3): our model in texture passes (the vanilla skin,
+//! its type layer, our clothing and the head, `passes`), its armour (vanilla's zombie villager layers) and the items
+//! in its hands, in vanilla's model frame, so the death tilt and the bed come for free. A layer has no host: it reads the
 //! cache the client tick filled.
 
 use std::sync::{Arc, Mutex};
@@ -15,7 +16,7 @@ use super::passes::{self, Pass};
 use super::pose::{self, Frame, Poses};
 use super::{VILLAGER, armour, model};
 
-/// The original's guard scale (`GuardRenderer.scale`), the same as the villager's own; `model_frame` leaves it out.
+/// The villager's own scale (vanilla's villager renderer); `model_frame` leaves it out.
 const SCALE: f32 = 0.9375;
 /// Where the feet are in the model frame, in blocks (+y down).
 const FEET: f32 = 1.501;
@@ -31,7 +32,7 @@ fn body_tint(hurt: bool) -> u32 {
 /// The guard model and the four armour trees, baked once on the first draw that has no kept models.
 struct Models {
     body: ModelPart,
-    armour: [ModelPart; 4],
+    armour: Option<[ModelPart; 4]>,
 }
 
 static MODELS: Mutex<Option<Models>> = Mutex::new(None);
@@ -52,9 +53,8 @@ pub fn apply(root: &mut ModelPart, p: &Poses) {
     set(root, "left_leg", p.left_leg);
 }
 
-/// The body's parts a draw may hide: the quiver, the hat and the clothing's outer layer.
-pub const EXTRA: [&str; 7] = [
-    model::QUIVER,
+/// The body's parts a draw may hide: the hat and the clothing's outer layer.
+pub const EXTRA: [&str; 6] = [
     model::HAT,
     model::OUTER[0],
     model::OUTER[1],
@@ -88,13 +88,14 @@ fn into_part(d: &mut dyn BlockEntityDrawContext, p: &PartPose) {
 }
 
 /// `ItemInHandLayer`: `stack` in the hand at the end of `arm`.
-fn held(d: &mut dyn BlockEntityDrawContext, arm: &PartPose, left: bool, stack: &ItemStack, seed: i32) {
+fn held(d: &mut dyn BlockEntityDrawContext, arm: &PartPose, left: bool, stack: &ItemStack, tilt: f32, seed: i32) {
     d.push();
     into_part(d, arm);
     let o = [0.0; 3];
     d.rotate_about([1.0, 0.0, 0.0], -90.0, o);
     d.rotate_about([0.0, 1.0, 0.0], 180.0, o);
     d.translate([if left { -1.0 } else { 1.0 } / 16.0, 0.125, -0.625]);
+    d.rotate_about([1.0, 0.0, 0.0], -tilt, o);
     let hand = if left {
         ItemDisplayContext::ThirdPersonLeftHand
     } else {
@@ -144,25 +145,36 @@ impl EntityRenderLayer for GuardLayer {
                 let parts = h.body.parts.overrides(&poses, &p.hidden);
                 d.kept_model(h.body.model, &parts, &p.sprite, tint);
             }
-            armour::draw_kept(&h.armour, &poses, &g.look.worn, d);
+            if let Some(trees) = &h.armour {
+                armour::draw_kept(trees, &poses, &g.look.worn, d);
+            }
         } else {
             let mut models = MODELS.lock().unwrap_or_else(|p| p.into_inner());
             let m = models.get_or_insert_with(|| Models {
                 body: model::bake(),
-                armour: armour::bake(),
+                armour: kept::fallback_armour(),
             });
             apply(&mut m.body, &poses);
             for p in &passes {
                 d.model_part(&with_hidden(&m.body, &p.hidden), &p.sprite, tint);
             }
-            armour::draw(&mut m.armour, &poses, &g.look.worn, d);
+            if let Some(trees) = &mut m.armour {
+                armour::draw(trees, &poses, &g.look.worn, d);
+            }
         }
         let seed = entity.id as i32;
         if let Some(stack) = &g.main {
-            held(d, &poses.right_arm, false, stack, seed);
+            held(
+                d,
+                &poses.right_arm,
+                false,
+                stack,
+                pose::weapon_tilt(poses.right_arm.x_rot),
+                seed,
+            );
         }
         if let Some(stack) = &g.off {
-            held(d, &poses.left_arm, true, stack, seed + 1);
+            held(d, &poses.left_arm, true, stack, 0.0, seed + 1);
         }
         Ok(())
     }
@@ -190,9 +202,9 @@ mod tests {
     #[test]
     fn a_part_hidden_by_path_draws_nothing_and_the_tree_keeps_it() {
         let tree = model::bake();
-        let copy = with_hidden(&tree, &[model::HAT, model::QUIVER, "nope/none"]);
+        let copy = with_hidden(&tree, &[model::HAT, model::OUTER[0], "nope/none"]);
         assert!(!copy.get_child("head").unwrap().get_child("hat").unwrap().visible);
-        assert!(!copy.get_child("body").unwrap().get_child("quiver").unwrap().visible);
+        assert!(!copy.get_child("body").unwrap().get_child("coat").unwrap().visible);
         assert!(copy.get_child("body").unwrap().visible);
         assert!(tree.get_child("head").unwrap().get_child("hat").unwrap().visible);
     }

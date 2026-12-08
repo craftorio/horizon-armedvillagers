@@ -1,5 +1,5 @@
 //! The guard's trees kept by the game (change `look-villager-skin`, design D9): the body and the four armour trees
-//! are handed to the game once, in a client tick, and drawn by handle with the poses of each frame
+//! (vanilla's zombie villager layers) are handed to the game once, in a client tick, and drawn by handle with the poses of each frame
 //! (`BlockEntityDrawContext::kept_model`), so a frame does not send the trees as JSON. If the game refuses to keep
 //! them, the mod logs it once and draws with `model_part`, as before.
 
@@ -7,6 +7,7 @@ use std::sync::Mutex;
 
 use mod_api::{ClientHost, Identifier, KeptModel, ModelPart, PartOverride, PartPose};
 
+use super::armour;
 use super::pose::Poses;
 
 /// A kept tree's parts that a draw poses or hides: each one's path, index and kept pose.
@@ -72,15 +73,16 @@ pub struct Kept {
 #[derive(Clone, Debug)]
 pub struct Handles {
     pub body: Kept,
-    pub armour: [Kept; 4],
+    /// None when the game has no armour layers to bake: guards go without armour.
+    pub armour: Option<[Kept; 4]>,
 }
 
 enum State {
     /// Not asked yet.
     Waiting,
     Ready(Handles),
-    /// The game refused; the draws use `model_part`.
-    Refused,
+    /// The game refused; the draws use `model_part`, with these armour trees (None: no armour).
+    Refused(Option<Box<[ModelPart; 4]>>),
 }
 
 static STATE: Mutex<State> = Mutex::new(State::Waiting);
@@ -94,30 +96,50 @@ fn keep_one(host: &mut dyn ClientHost, name: &str, tree: &ModelPart, extra: &[&'
     })
 }
 
-/// `client_tick_post`, once: hands the body tree that `trees` makes (with the `extra` parts a draw may hide) and the
-/// four armour trees to the game.
-pub fn keep(host: &mut dyn ClientHost, extra: &[&'static str], trees: impl FnOnce() -> (ModelPart, [ModelPart; 4])) {
+/// `client_tick_post`, once: bakes the armour trees from the game's layers and hands them and the body tree that
+/// `body` makes (with the `extra` parts a draw may hide) to the game.
+pub fn keep(host: &mut dyn ClientHost, extra: &[&'static str], body: impl FnOnce() -> ModelPart) {
     let mut state = STATE.lock().unwrap_or_else(|p| p.into_inner());
     if !matches!(*state, State::Waiting) {
         return;
     }
-    let (body, armour) = trees();
+    let body = body();
+    let armour = match armour::bake(&*host) {
+        Ok(trees) => Some(trees),
+        Err(why) => {
+            eprintln!("armed_villagers: no armour is drawn on guards ({why})");
+            None
+        }
+    };
     let kept = (|| -> Result<Handles, String> {
         let body = keep_one(host, "guard_body", &body, extra)?;
-        let mut trees = Vec::with_capacity(4);
-        for (i, tree) in armour.iter().enumerate() {
-            trees.push(keep_one(host, &format!("guard_armour_{i}"), tree, &[])?);
-        }
-        let armour: [Kept; 4] = trees.try_into().map_err(|_| "four armour trees".to_owned())?;
+        let armour = match &armour {
+            Some(trees) => {
+                let mut kept = Vec::with_capacity(4);
+                for (i, tree) in trees.iter().enumerate() {
+                    kept.push(keep_one(host, &format!("guard_armour_{i}"), tree, &[])?);
+                }
+                Some(<[Kept; 4]>::try_from(kept).map_err(|_| "four armour trees".to_owned())?)
+            }
+            None => None,
+        };
         Ok(Handles { body, armour })
     })();
     *state = match kept {
         Ok(handles) => State::Ready(handles),
         Err(why) => {
             eprintln!("armed_villagers: the game did not keep the guard model ({why}); drawing it each frame");
-            State::Refused
+            State::Refused(armour.map(Box::new))
         }
     };
+}
+
+/// The armour trees to draw each frame, once the game refused to keep the models.
+pub fn fallback_armour() -> Option<[ModelPart; 4]> {
+    match &*STATE.lock().unwrap_or_else(|p| p.into_inner()) {
+        State::Refused(trees) => trees.as_deref().cloned(),
+        _ => None,
+    }
 }
 
 /// The kept trees, once the game keeps them.
@@ -136,23 +158,23 @@ mod tests {
     #[test]
     fn each_posed_part_takes_its_pose_and_extras_their_kept_pose() {
         let tree = super::super::model::bake();
-        let parts = Parts::of(&tree, &["body/quiver", "head/hat", "nope"]);
+        let parts = Parts::of(&tree, &["body/coat", "head/hat", "nope"]);
         assert_eq!(parts.0.len(), 8);
         let mut poses = REST;
         poses.head = PartPose::rotation(0.3, 0.0, 0.0);
-        let list = parts.overrides(&poses, &["body/quiver"]);
+        let list = parts.overrides(&poses, &["body/coat"]);
         let head = list
             .iter()
             .find(|o| o.index == tree.part_index("head").unwrap())
             .unwrap();
         assert_eq!((head.pose, head.visible), (poses.head, true));
-        let quiver = list
+        let coat = list
             .iter()
-            .find(|o| o.index == tree.part_index("body/quiver").unwrap())
+            .find(|o| o.index == tree.part_index("body/coat").unwrap())
             .unwrap();
-        assert!(!quiver.visible);
-        assert_eq!(quiver.pose, kept_pose(&tree, "body/quiver").unwrap());
-        let pad = list.iter().find(|o| o.index == tree.part_index("head/hat").unwrap());
-        assert!(pad.unwrap().visible);
+        assert!(!coat.visible);
+        assert_eq!(coat.pose, kept_pose(&tree, "body/coat").unwrap());
+        let hat = list.iter().find(|o| o.index == tree.part_index("head/hat").unwrap());
+        assert!(hat.unwrap().visible);
     }
 }

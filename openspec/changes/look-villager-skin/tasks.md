@@ -158,3 +158,17 @@ server at the end. Never touch the dev server.
 - [ ] 8.2 `make horizon-bump COMMIT=<sha>` and a full release with the new engine before the mod ships.
 - [ ] 8.3 Upstream (question 6): the H1 commit re-applied on `gitlab/main`, the same checks, a draft merge request
       from `gitlab-craftorio` with the E0 to E3 numbers; `L/docs/horizon-fork.md` gets its link.
+
+## 9. Code swap (the owner, 2026-12-08): no code of seymourimadeit's Guard Villagers
+
+See the design's last section.
+
+- [x] 9.1 Armour by vanilla's zombie villager layers (`bake_layer`), kept by handle; the chestplate's body drawn
+      deeper over the coat. Check: iron, dyed leather with a glint on a guard in game
+      (`170-armed-villagers-armour-swap/`). Not done: the trim (the API has no read of a piece's trim for a custom draw).
+- [x] 9.2 The weapon pose of our own (low, ready, swing) with pure tests; a guard with no AI is calm. Check: unit
+      tests; the guards in `171-armed-villagers-readme-retake/` hold their swords low.
+- [x] 9.3 No quiver and no pad parts or code. `NOTICE.md`: the Guard Villagers of seymourimadeit is the source of the
+      ideas only; its MIT text is no longer carried.
+- [ ] 9.4 The cost against E4 (+3.55 ms for 20 guards). See the report and `docs/decisions.md` of
+      craftorio-launcher.

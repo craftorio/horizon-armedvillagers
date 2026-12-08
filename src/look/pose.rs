@@ -1,6 +1,7 @@
 //! The guard's pose each frame (design D4), a pure function: our own code of vanilla's humanoid motion
-//! (`HumanoidModel.setupAnim`: head, walk, idle sway, an item in a hand, the attack swing) and the original's raised
-//! weapon while aggressive (`GuardModel.holdWeaponHigh`). Death, sleep and upside down come from the model frame.
+//! (`HumanoidModel.setupAnim`: head, walk, idle sway, an item in a hand, the attack swing) and our own weapon pose:
+//! the sword held low at rest, up and ready in a fight, and a swing that winds up overhead and strikes down (in the
+//! spirit of vanilla's vindicator, with angles of our own). Death, sleep and upside down come from the model frame.
 
 use std::f32::consts::PI;
 
@@ -54,6 +55,56 @@ fn bob(arm: &mut PartPose, age: f32, scale: f32) {
     arm.x_rot += scale * (age * 0.067).sin() * 0.05;
 }
 
+/// The weapon arm's pitch while the weapon rests: held low, a little forward of the side (radians; a negative pitch
+/// lifts the arm forward).
+pub const LOW: f32 = -0.2;
+/// The weapon arm's pitch while the guard is in a fight and not swinging: the sword up in front, ready.
+pub const READY: f32 = -1.2;
+/// How high the arm goes to wind up a swing, and where the strike ends (the arm nearly down again).
+const WIND_UP: f32 = -1.75;
+const STRIKE: f32 = -0.05;
+/// The swing's three beats, as shares of its time: the wind-up ends, the strike lands.
+const WIND_END: f32 = 0.25;
+const STRIKE_AT: f32 = 0.55;
+
+/// `smoothstep`: 0 to 1 with soft ends.
+fn ease(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn mix(from: f32, to: f32, t: f32) -> f32 {
+    from + (to - from) * ease(t)
+}
+
+/// The pitch of the arm that holds the weapon (design D4): low at rest, up in front in a fight, and in a swing at
+/// progress `swing` (0 to 1) it winds up overhead, strikes down and comes back to where it started.
+pub fn weapon_pitch(aggressive: bool, swing: f32) -> f32 {
+    let base = if aggressive { READY } else { LOW };
+    if swing <= 0.0 || swing >= 1.0 {
+        return base;
+    }
+    if swing < WIND_END {
+        mix(base, WIND_UP, swing / WIND_END)
+    } else if swing < STRIKE_AT {
+        mix(WIND_UP, STRIKE, (swing - WIND_END) / (STRIKE_AT - WIND_END))
+    } else {
+        mix(STRIKE, base, (swing - STRIKE_AT) / (1.0 - STRIKE_AT))
+    }
+}
+
+/// How far the sword leans toward the ground in the hand while it rests, in degrees; it stands upright in a fight.
+pub const REST_TILT: f32 = 35.0;
+
+/// The lean of the weapon in the hand for an arm at `pitch` (from [`weapon_pitch`]): [`REST_TILT`] at rest and less
+/// the higher the arm is raised, none at [`READY`] and above.
+pub fn weapon_tilt(pitch: f32) -> f32 {
+    REST_TILT * ((pitch - READY) / (LOW - READY)).clamp(0.0, 1.0)
+}
+
+/// The pitch of the off hand's arm in a fight: held forward to carry a shield.
+const GUARDING: f32 = -0.7;
+
 /// The pose of `f`.
 pub fn pose(f: &Frame) -> Poses {
     let mut p = REST;
@@ -64,41 +115,47 @@ pub fn pose(f: &Frame) -> Poses {
     p.left_arm.x_rot = swing.cos() * f.walk_speed;
     p.right_leg.x_rot = swing.cos() * 1.4 * f.walk_speed;
     p.left_leg.x_rot = (swing + PI).cos() * 1.4 * f.walk_speed;
-    // `ArmPose.ITEM`: an arm that holds something is held a little forward.
+    // an arm that holds something does not swing as wide as an empty one
     if f.main_item {
-        p.right_arm.x_rot = p.right_arm.x_rot * 0.5 - PI / 10.0;
+        p.right_arm.x_rot *= if f.aggressive { 0.0 } else { 0.4 };
     }
     if f.off_item {
-        p.left_arm.x_rot = p.left_arm.x_rot * 0.5 - PI / 10.0;
+        p.left_arm.x_rot = if f.aggressive {
+            GUARDING
+        } else {
+            p.left_arm.x_rot * 0.4 + LOW
+        };
     }
     if f.attack > 0.0 {
-        attack(&mut p, f.attack);
+        attack(&mut p, f);
+    }
+    if f.main_item {
+        p.right_arm.x_rot += weapon_pitch(f.aggressive, f.attack);
     }
     bob(&mut p.right_arm, f.age, 1.0);
     bob(&mut p.left_arm, f.age, -1.0);
-    if f.aggressive && f.main_item && f.attack <= 0.0 {
-        p.right_arm.x_rot = -1.8;
-    }
     p
 }
 
-/// `HumanoidModel.setupAttackAnimation` for a right-handed swing at progress `t` (0 to 1).
-fn attack(p: &mut Poses, t: f32) {
+/// The body's turn and the arms' reach in a swing at progress `f.attack`, as a person puts the weight behind a blow.
+/// The weapon arm's pitch is [`weapon_pitch`]; an empty hand lifts and falls as one punch.
+fn attack(p: &mut Poses, f: &Frame) {
+    let t = f.attack;
     let turn = (t.sqrt() * PI * 2.0).sin() * 0.2;
     p.body.y_rot = turn;
     p.right_arm.z = turn.sin() * 5.0;
     p.right_arm.x = -turn.cos() * 5.0;
     p.left_arm.z = -turn.sin() * 5.0;
     p.left_arm.x = turn.cos() * 5.0;
-    p.right_arm.y_rot += turn;
+    p.right_arm.y_rot += turn * 3.0;
     p.left_arm.y_rot += turn;
     p.left_arm.x_rot += turn;
-    let eased = 1.0 - (1.0 - t).powi(4);
-    let lift = (eased * PI).sin();
-    let dip = (t * PI).sin() * -(p.head.x_rot - 0.7) * 0.75;
-    p.right_arm.x_rot -= lift * 1.2 + dip;
-    p.right_arm.y_rot += turn * 2.0;
     p.right_arm.z_rot += (t * PI).sin() * -0.4;
+    if !f.main_item {
+        let eased = 1.0 - (1.0 - t).powi(4);
+        let dip = (t * PI).sin() * -(p.head.x_rot - 0.7) * 0.75;
+        p.right_arm.x_rot -= (eased * PI).sin() * 1.2 + dip;
+    }
 }
 
 /// Ticks a swing lasts (`LivingEntity.getCurrentSwingDuration` with no effects).
@@ -154,25 +211,88 @@ mod tests {
         assert!(close(p.head.y_rot, PI / 2.0) && close(p.head.x_rot, -PI / 4.0));
     }
 
-    #[test]
-    fn an_aggressive_guard_raises_its_weapon_but_not_while_it_swings() {
-        let calm = Frame {
+    fn armed(aggressive: bool, attack: f32) -> Frame {
+        Frame {
             main_item: true,
+            aggressive,
+            attack,
+            ..Frame::default()
+        }
+    }
+
+    #[test]
+    fn a_calm_guard_holds_its_sword_low_and_a_fighting_one_raises_it() {
+        assert!(close(weapon_pitch(false, 0.0), LOW));
+        assert!(close(weapon_pitch(true, 0.0), READY));
+        // the arm's pitch is the weapon's plus the idle sway of the arm
+        let low = pose(&armed(false, 0.0)).right_arm.x_rot;
+        let ready = pose(&armed(true, 0.0)).right_arm.x_rot;
+        assert!((low - LOW).abs() < 0.1 && (ready - READY).abs() < 0.1, "{low} {ready}");
+        assert!(ready < low);
+    }
+
+    #[test]
+    fn a_guard_without_a_weapon_never_raises_an_arm() {
+        let unarmed = Frame {
+            aggressive: true,
             ..Frame::default()
         };
-        let angry = Frame {
-            aggressive: true,
-            ..calm
-        };
-        assert!(close(pose(&angry).right_arm.x_rot, -1.8));
-        assert!(!close(pose(&calm).right_arm.x_rot, -1.8));
-        let swinging = Frame { attack: 0.5, ..angry };
-        assert!(!close(pose(&swinging).right_arm.x_rot, -1.8));
-        let unarmed = Frame {
-            main_item: false,
-            ..angry
-        };
-        assert!(!close(pose(&unarmed).right_arm.x_rot, -1.8));
+        assert!(pose(&unarmed).right_arm.x_rot.abs() < 0.1);
+    }
+
+    #[test]
+    fn a_swing_winds_up_overhead_then_strikes_down_and_returns() {
+        for aggressive in [false, true] {
+            let base = weapon_pitch(aggressive, 0.0);
+            let top = weapon_pitch(aggressive, WIND_END);
+            let hit = weapon_pitch(aggressive, STRIKE_AT);
+            assert!(close(top, WIND_UP) && close(hit, STRIKE));
+            assert!(top < base, "the wind-up lifts the arm above where it was");
+            assert!(hit > top + 1.0, "the strike brings it down");
+            assert!(
+                (weapon_pitch(aggressive, 0.999) - base).abs() < 0.01,
+                "it ends where it began"
+            );
+            for i in 1..100 {
+                let v = weapon_pitch(aggressive, i as f32 / 100.0);
+                assert!((WIND_UP - 1e-4..=0.0).contains(&v), "{v} is out of range");
+            }
+        }
+    }
+
+    #[test]
+    fn the_wind_up_rises_and_the_strike_falls_without_a_jump() {
+        let mut last = weapon_pitch(true, 0.0);
+        for i in 1..=100 {
+            let v = weapon_pitch(true, i as f32 / 100.0);
+            assert!((v - last).abs() < 0.2, "a jump at {i}: {last} to {v}");
+            if i <= 25 {
+                assert!(v <= last + 1e-5, "rising at {i}");
+            } else if i <= 55 {
+                assert!(v >= last - 1e-5, "falling at {i}");
+            }
+            last = v;
+        }
+    }
+
+    #[test]
+    fn the_sword_leans_when_low_and_stands_when_raised() {
+        assert!(close(weapon_tilt(LOW), REST_TILT));
+        assert!(close(weapon_tilt(READY), 0.0));
+        assert!(close(weapon_tilt(WIND_UP), 0.0));
+        let half = weapon_tilt((LOW + READY) / 2.0);
+        assert!(half > 0.0 && half < REST_TILT);
+        assert!(weapon_tilt(STRIKE) <= REST_TILT);
+    }
+
+    #[test]
+    fn the_off_hand_carries_a_shield_forward_only_in_a_fight() {
+        let mut f = armed(false, 0.0);
+        f.off_item = true;
+        let calm = pose(&f).left_arm.x_rot;
+        f.aggressive = true;
+        let fight = pose(&f).left_arm.x_rot;
+        assert!(fight < calm - 0.2, "{calm} {fight}");
     }
 
     #[test]

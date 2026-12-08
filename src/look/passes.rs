@@ -4,8 +4,7 @@
 
 use super::face::head_sprite;
 use super::mark::GuardLook;
-use super::model::{HAT, OUTER, QUIVER};
-use super::worn::{self, Worn};
+use super::model::{HAT, OUTER};
 
 /// The villager types vanilla has a type layer for.
 pub const TYPES: [&str; 7] = ["desert", "jungle", "plains", "savanna", "snow", "swamp", "taiga"];
@@ -33,22 +32,12 @@ pub struct Pass {
     pub hidden: Vec<&'static str>,
 }
 
-/// Whether the quiver shows (`GuardRenderer`): with a bow or a crossbow in the main hand. The shoulder pads are
-/// painted on the clothing's sleeves, so a chestplate covers them as it covers the sleeves.
-pub fn quiver(w: &Worn) -> bool {
-    let id = w.main.as_ref().and_then(worn::item_id);
-    matches!(id.as_deref(), Some("minecraft:bow" | "minecraft:crossbow"))
-}
-
-/// The passes of a guard: the skin and the type layer without the quiver and the clothing's outer layer; when
-/// `near`, the clothing with its outer layer, without the hat (its place on the texture holds the quiver), with the
-/// quiver as [`quiver`] says; and the head pass (the face on the head, the hair on the hat).
+/// The passes of a guard: the skin and the type layer without the clothing's outer layer; when `near`, the clothing
+/// with its outer layer, without the hat (the head pass draws it); and the head pass (the face on the head, the hair
+/// on the hat).
 pub fn passes(look: &GuardLook, near: bool) -> Vec<Pass> {
-    let plain: Vec<&'static str> = [QUIVER].into_iter().chain(OUTER).collect();
-    let mut clothing = vec![HAT];
-    if !quiver(&look.worn) {
-        clothing.push(QUIVER);
-    }
+    let plain: Vec<&'static str> = OUTER.to_vec();
+    let clothing = vec![HAT];
     let mut out = vec![
         Pass {
             sprite: SKIN.to_owned(),
@@ -78,7 +67,6 @@ pub fn passes(look: &GuardLook, near: bool) -> Vec<Pass> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mod_api::{Compound, Tag};
 
     #[test]
     fn each_vanilla_type_has_its_layer_and_others_get_plains() {
@@ -97,14 +85,8 @@ mod tests {
         );
     }
 
-    fn holding(item: &str) -> Compound {
-        let mut held = Compound::new();
-        held.insert("id".into(), Tag::String(item.into()));
-        held
-    }
-
     #[test]
-    fn the_quiver_shows_only_in_the_clothing_pass() {
+    fn the_clothing_pass_comes_third_and_has_the_outer_layer() {
         let mut look = GuardLook {
             variant: "desert".into(),
             ..GuardLook::default()
@@ -117,19 +99,13 @@ mod tests {
         assert_eq!(kind.sprite, "entity/villager/type/desert");
         assert_eq!(cloth.sprite, "armed_villagers:entity/guard/clothing_desert");
         for p in [&skin, &kind] {
-            assert!(p.hidden.contains(&QUIVER));
             assert!(
                 OUTER.iter().all(|o| p.hidden.contains(o)),
                 "no outer layer in the vanilla passes"
             );
             assert!(!p.hidden.contains(&HAT));
         }
-        // a sword: the quiver hidden, the hat always hidden
-        look.worn.main = Some(holding("minecraft:iron_sword"));
-        assert_eq!(passes(&look, true)[2].hidden, [HAT, QUIVER]);
-        // a crossbow: the quiver shown
-        look.worn.armour[1] = Some(worn::Armour::default());
-        look.worn.main = Some(holding("minecraft:crossbow"));
+        // the hat is hidden in the clothing pass, whatever the guard holds
         assert_eq!(passes(&look, true)[2].hidden, [HAT]);
         // a patch: a fourth pass with the head only
         look.face = "patch".into();

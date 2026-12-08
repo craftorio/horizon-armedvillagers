@@ -1,10 +1,9 @@
-//! The guard model (change `look-villager-skin`, design D5): the original Guard Villagers' humanoid shape
-//! (seymourimadeit, MIT) laid out on the vanilla villager's 64 x 64 texture, so the vanilla villager skin, its type
+//! The guard model (change `look-villager-skin`, design D5): a humanoid laid out on the vanilla villager's 64 x 64
+//! texture, so the vanilla villager skin, its type
 //! layer and our clothing draw on one tree. Head, nose, hat, a 6 deep body and legs are the
 //! villager's numbers (read from the game's model data); each arm is the villager's sleeve and a hand box from the
-//! crossed-arms bar. There is no robe, as on the original guard (the owner, 2026-12-08): the coat's skirt is
-//! painted on the legs. A quiver is a part that a draw shows only
-//! in the clothing pass; the shoulder pads are only painted on the clothing's sleeves (the owner, 2026-12-08).
+//! crossed-arms bar. There is no robe (the owner, 2026-12-08): the coat's skirt is painted on the legs. There are
+//! no pad or quiver boxes: the shoulder pads are painted on the clothing's sleeves (the owner, 2026-12-08).
 //! Built and baked once, in the guest.
 
 use mod_api::{CubeDeformation, CubeListBuilder, LayerDefinition, MeshDefinition, ModelPart, PartPose};
@@ -12,9 +11,6 @@ use mod_api::{CubeDeformation, CubeListBuilder, LayerDefinition, MeshDefinition,
 /// The texture's size, in texels: the vanilla villager's.
 pub const TEXTURE: u32 = 64;
 
-/// The parts a draw may hide, as paths: the quiver and the hat (the clothing's quiver lies on the hat's place of the
-/// texture).
-pub const QUIVER: &str = "body/quiver";
 /// The clothing's outer layer, as a player skin's second layer (the owner, 2026-12-08): a copy of the body and each
 /// leg grown 0.25 and of each sleeve grown 0.5 (so the shoulders read as wide as the reference), on the robe's free
 /// place of the texture (jacket 0..28 x 38..56, legs 28..44 x 46..62, sleeves 44..60 x 46..58). Drawn only in the clothing pass; the hair lies on the hat (+0.51).
@@ -25,6 +21,7 @@ pub const OUTER: [&str; 5] = [
     "right_leg/pants",
     "left_leg/pants",
 ];
+/// The hat (the hair of the head pass lies on it); the clothing pass leaves it out.
 pub const HAT: &str = "head/hat";
 
 /// An arm: the sleeve (44, 22) and the hand (44, 38), on the left side mirrored.
@@ -77,14 +74,6 @@ pub fn layer() -> LayerDefinition {
             .tex_offs(16, 20)
             .add_box_with([-4.0, 0.0, -3.0], [8.0, 12.0, 6.0], none),
         PartPose::ZERO,
-    );
-    mesh.add_or_replace_child(
-        body,
-        "quiver",
-        CubeListBuilder::create()
-            .tex_offs(32, 0)
-            .add_box_with([-2.5, -2.0, 0.0], [5.0, 10.0, 5.0], none),
-        PartPose::offset_and_rotation(0.5, 3.0, 3.3, 0.0, 0.0, 0.261_799_4),
     );
     mesh.add_or_replace_child(
         body,

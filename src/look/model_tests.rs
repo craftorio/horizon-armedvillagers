@@ -36,11 +36,11 @@ fn the_parts_and_their_parents() {
         ["body", "head", "left_arm", "left_leg", "right_arm", "right_leg"]
     );
     assert_eq!(names(part(&root, "head")), ["hat", "nose"]);
-    assert_eq!(names(part(&root, "body")), ["coat", "quiver"], "no robe");
+    assert_eq!(names(part(&root, "body")), ["coat"], "no robe, no quiver");
     assert_eq!(names(part(&root, "right_arm")), ["sleeve"], "no pad boxes");
     assert_eq!(names(part(&root, "left_arm")), ["sleeve"], "no pad boxes");
     assert_eq!(names(part(&root, "right_leg")), ["pants"]);
-    for path in OUTER.iter().chain([&QUIVER, &HAT]) {
+    for path in OUTER.iter().chain([&HAT]) {
         assert!(root.part_index(path).is_some(), "{path}");
     }
 }
@@ -59,7 +59,6 @@ fn each_box_reads_its_place_on_the_villager_texture() {
         ("left_arm", 1, [44.0, 38.0, 60.0, 46.0]),
         ("right_leg", 0, [0.0, 22.0, 16.0, 38.0]),
         ("left_leg", 0, [0.0, 22.0, 16.0, 38.0]),
-        ("body/quiver", 0, [32.0, 0.0, 52.0, 15.0]),
         ("body/coat", 0, [0.0, 38.0, 28.0, 56.0]),
         ("right_arm/sleeve", 0, [44.0, 46.0, 60.0, 58.0]),
         ("left_leg/pants", 0, [28.0, 46.0, 44.0, 62.0]),

@@ -235,11 +235,6 @@ pub fn clothing(tree: &ModelPart, coat: [u8; 3]) -> Image {
             "right_arm/sleeve" | "left_arm/sleeve" => pad(&mut img, &f),
             "right_leg" | "left_leg" => leg(&mut img, &f, coat),
             "right_leg/pants" | "left_leg/pants" => pants(&mut img, &f, coat),
-            "body/quiver" => {
-                cloth(&mut img, &f, f.rect, LEATHER, 16);
-                let [x0, y0, x1, _] = f.rect;
-                cloth(&mut img, &f, [x0, y0 + 1, x1, y0 + 2], DARK_LEATHER, 17);
-            }
             _ => {}
         }
     }

@@ -63,6 +63,6 @@ pub fn worn(event: &mut RenderWornEquipmentEvent<'_>) {
 
 /// `client_tick_post`: which of the villagers in view are guards.
 pub fn client_tick(host: &mut dyn ClientHost) {
-    kept::keep(host, &draw::EXTRA, || (model::bake(), armour::bake()));
+    kept::keep(host, &draw::EXTRA, model::bake);
     cache::tick(host);
 }

@@ -10,15 +10,13 @@ fn overlap(a: [u32; 4], b: [u32; 4]) -> bool {
     a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 }
 
-/// Parts that read the same texels on purpose: the mirrored arms and legs, and the quiver on the hat's place (the hat
-/// never shows in the clothing pass).
+/// Parts that read the same texels on purpose: the mirrored arms and legs.
 fn shared(a: &str, b: &str) -> bool {
     let pair = |x: &str, y: &str| (a == x && b == y) || (a == y && b == x);
     pair("right_arm", "left_arm")
         || pair("right_leg", "left_leg")
         || pair("right_arm/sleeve", "left_arm/sleeve")
         || pair("right_leg/pants", "left_leg/pants")
-        || pair("head/hat", "body/quiver")
 }
 
 #[test]
@@ -95,9 +93,9 @@ fn the_clothing_leaves_the_head_clear_and_differs_by_type() {
         "the trousers show under the pants"
     );
     assert!(blue.get(pants_front[0] + 1, pants_front[1] + 2)[3] == 255, "the skirt");
-    // every face of the body, the legs and the quiver is painted
+    // every face of the body and the legs is painted
     for f in faces(&tree, "") {
-        let painted = ["body", "body/quiver", "right_leg", "left_leg"].contains(&f.part.as_str());
+        let painted = ["body", "right_leg", "left_leg"].contains(&f.part.as_str());
         if painted && f.rect[0] < f.rect[2] && f.rect[1] < f.rect[3] {
             assert_eq!(blue.get(f.rect[0], f.rect[1])[3], 255, "{} {:?}", f.part, f.side);
         }

@@ -1,6 +1,6 @@
 # The guard's clothing: layout for the artist
 
-A guard is drawn in passes on one model (change `look-villager-skin`), the original guard's humanoid shape with the
+A guard is drawn in passes on one model (change `look-villager-skin`), a humanoid shape with the
 villager's head and nose, no robe, two legs:
 
 1. the vanilla villager skin, `entity/villager/villager`;
@@ -27,7 +27,6 @@ part's colour (lighter on top, darker below and behind). Regions, in texels (x f
 | Hands | 44..60 x 38..46 | The sleeve's end on the top 2 rows, then a skin-coloured hand |
 | Legs (both, the left one mirrored) | 0..16 x 22..38 | 12 rows: the coat's skirt on rows 0..3 with a tan hem on row 3 and tan trim beside the inner edge of the front (the coat opens between the legs, and the skirt splits with the legs as they walk); dark trousers; a boot with a folded cuff on rows 6 and 7 |
 | Outer layer (`model::OUTER`, as a player skin's second layer) | jacket 0..28 x 38..56, pants 28..44 x 46..62, sleeves 44..60 x 46..58 | Only what stands out: the belt and buckle (jacket, +0.25), the skirt with its trim and hem and the boot cuffs (pants, +0.25), the pad cap and the elbow band (sleeves, +0.5). Clear elsewhere, so the inner layer shows |
-| Quiver | 32..52 x 0..15 | Drawn only on a guard with a bow or crossbow. It lies on the hat's place: the clothing pass never draws the hat; the type layers' hats and hoods stay |
 | Head | 0..32 x 0..18 | Leave clear: the villager's face shows through |
 
 ## Heads
@@ -39,8 +38,7 @@ reference). They are drawn in one pass of their own over the head within 32 bloc
 `assets/armed_villagers/textures/entity/guard/head_<hair>_<face>.png` (no file and no pass for `bald` and
 `plain`). Paint only the head's place (0..32 x 0..18): the top 8..16 x 0..8, the front 8..16 x 8..18 (10 rows: the
 brow on row 3, the eyes on rows 4 and 5, the nose box over the middle of rows 7 to 9), the sides 0..8 and 16..24 on
-rows 8..18, the back 24..32. The strap runs on row 3 and goes under the hair. The head texture is its own file, so
-the hair does not take the quiver's place. A helmet hides the head pass where the helmet is opaque.
+rows 8..18, the back 24..32. The strap runs on row 3 and goes under the hair. The head texture is its own file; the clothing pass never draws the hat. A helmet hides the head pass where the helmet is opaque.
 
 ## Rebuild the art
 

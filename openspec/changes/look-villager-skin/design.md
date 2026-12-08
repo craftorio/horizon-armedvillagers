@@ -268,3 +268,32 @@ the passes, these points replace it where they differ:
   temple and round the head, as the weaponsmith's. The first patch sat on the brow (rows 3-5).
 - **Outer layer under armour.** Armour grows 1.0 (the chest body 1.1), more than the outer layer (0.25 and 0.5), so
   it covers the outer layer as on a player; nothing is hidden. Checked in game, shaders off and on.
+
+## Code swap (2026-12-08): no code of seymourimadeit's Guard Villagers
+
+The owner wants no code of the original Java mod (seymourimadeit's Guard Villagers) kept; it stays an idea
+reference only. These points replace the plan where they differ:
+
+- **Armour.** The four armour trees are vanilla's own zombie villager layers (`minecraft:zombie_villager#helmet`,
+  `#chestplate`, `#leggings`, `#boots`), baked by `ClientHost::bake_layer` in the first client tick and kept with
+  `keep_model` like the body. They are cut for the villager's 10 tall head and 6 deep body, as our model is. The
+  armour textures, the dye of leather and the glint are as before. The armour trim is not drawn: the API gives no
+  way to read a piece's trim to a custom draw (`render_worn_equipment` hides or tints a slot only), as it did not
+  before. If the game has no such layer the guards go without armour and the mod logs it once.
+- **Outer layer under armour (corrects the point above).** Vanilla's chestplate body is 6.2 deep (+-3.1), the coat 6.5
+  (+-3.25), so the coat would show through the chestplate's front and back. The chestplate's body is drawn 1.1 times
+  deeper (`armour::CHEST_DEPTH`, a z scale in the part's pose), which clears the coat by 0.16 texel. The leggings and
+  the boots lie outside the pants, the helmet outside the hat, the arms outside the sleeves, as they are.
+- **Weapon pose.** `pose.rs` has its own weapon pose, in the spirit of vanilla's vindicator and zombie attack pose
+  and with angles of our own: the sword low at rest (the arm -0.2 rad, the sword leaning 35 degrees to the ground),
+  up and ready in a fight (-1.2 rad, the sword upright, the shield arm forward), and a swing in three beats (wind-up
+  overhead -1.75 rad, strike down to -0.05, return) with a body turn. Pure functions: `weapon_pitch`,
+  `weapon_tilt`.
+- **A frozen guard is calm.** A mob's aggressive flag is cleared by the goal that set it; a guard whose AI is off
+  (`NoAI`, as in a test scene) keeps the flag for ever and was drawn with a raised weapon. The mark now says
+  aggressive only when the AI is on (`mark::fighting`).
+- **No quiver and no pad boxes.** The quiver part, its pass logic and its place on the texture are gone; there are
+  no archers in this mod, and the pads are painted. The hat is still left out of the clothing pass (the head pass
+  draws it).
+- **Draw order** is our own: the body passes (skin, type layer, clothing, head), the armour from head to feet, then
+  the item in the main hand and in the off hand.
