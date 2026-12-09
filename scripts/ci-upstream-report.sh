@@ -24,11 +24,13 @@ fi
 pinned=$(cat HORIZON_UPSTREAM_COMMIT 2>/dev/null | cut -c1-11)
 say() { printf '%s\n' "$*" >>"$summary"; }
 
+# the logs without colours (the workflow sets CARGO_TERM_COLOR=always)
+plain() { cat "$logs"/check.log "$logs"/build.log 2>/dev/null | sed -E $'s/\x1b\\[[0-9;]*[mK]//g'; }
 # the compile errors, without the closing lines that only count them
-errors() { cat "$logs"/check.log "$logs"/build.log 2>/dev/null | grep -E '^error' | grep -vE '^error: (could not compile|aborting)'; }
+errors() { plain | grep -E '^error' | grep -vE '^error: (could not compile|aborting)'; }
 first_error() {
   say '```'
-  cat "$logs"/check.log "$logs"/build.log 2>/dev/null | grep -m1 -E -A8 '^error' | head -n 12 >>"$summary"
+  plain | grep -m1 -E -A8 '^error' | head -n 12 >>"$summary"
   say '```'
 }
 
