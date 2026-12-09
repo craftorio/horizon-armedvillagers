@@ -1,0 +1,1 @@
+Armed Villagers needs Horizon MRs !21471 and !21472 (kept models, model_frame), which upstream Horizon has not merged yet; no community build yet. Our own server builds it from our fork (HORIZON_COMMIT).

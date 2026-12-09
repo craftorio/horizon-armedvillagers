@@ -1,8 +1,12 @@
 # A tag v<version> builds the mod to WebAssembly and publishes its .hmod on a GitHub release of that tag. Run by
 # hand (workflow_dispatch), it checks and builds the same way, publishes nothing and keeps the .hmod as the run's
-# artifact. The build: scripts/ci-sources.sh fetches craftorio/horizon at HORIZON_COMMIT (and each crate the mod
-# builds in) beside this checkout; `make wasm` runs scripts/wasm-build.sh, a copy of craftorio-launcher's
-# scripts/horizon-wasm-mod.sh. This file is the same in every wasm mod repository of ours.
+# artifact. The releases are for the community: they are built against plain upstream Horizon
+# (gitlab.com/horizon-rust/horizon) at HORIZON_UPSTREAM_COMMIT, not against our fork (HORIZON_COMMIT, which our own
+# server builds from). The build: scripts/ci-sources.sh fetches upstream Horizon (and each crate the mod builds in)
+# beside this checkout; `make wasm` runs scripts/wasm-build.sh, a copy of craftorio-launcher's
+# scripts/horizon-wasm-mod.sh. A mod that needs what upstream does not have yet keeps the reason in
+# HORIZON_UPSTREAM_BLOCKED: the run stops at once with it, and no package is made. This file is the same in every
+# wasm mod repository of ours.
 name: release
 
 on:
@@ -40,7 +44,15 @@ jobs:
             exit 1
           fi
 
-      - name: Horizon and the crates at their pinned commits
+      - name: Upstream Horizon has what the mod needs
+        run: |
+          if [[ -f HORIZON_UPSTREAM_BLOCKED ]]; then
+            reason=$(tr '\n' ' ' <HORIZON_UPSTREAM_BLOCKED)
+            echo "::error title=No community build::$reason"
+            exit 1
+          fi
+
+      - name: Upstream Horizon and the crates at their pinned commits
         run: scripts/ci-sources.sh
 
       - name: The Rust of the Horizon commit
@@ -68,29 +80,42 @@ jobs:
       - name: Build
         run: make wasm OUT="$RUNNER_TEMP/out"
 
+      - name: Release notes
+        run: |
+          notes=$RUNNER_TEMP/out/notes.md
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            tag=$GITHUB_REF_NAME
+            # the tag as it is on the remote: the checkout can keep an annotated tag as a light one
+            git fetch -q --force origin "refs/tags/$tag:refs/tags/$tag"
+            if [[ $(git cat-file -t "$tag") == tag ]]; then
+              git tag -l --format='%(contents:subject)%0a%0a%(contents:body)' "$tag" >"$notes"
+            else
+              previous=$(git describe --tags --abbrev=0 "$tag^" 2>/dev/null || true)
+              git log --format='- %s' "${previous:+$previous..}$tag" >"$notes"
+            fi
+          else
+            echo "A run by hand of $(git rev-parse --short HEAD): no release." >"$notes"
+          fi
+          sha=$(git -C ../horizon rev-parse HEAD)
+          printf '\nBuilt for Horizon [%s](https://gitlab.com/horizon-rust/horizon/-/commit/%s) (upstream main, %s);' \
+            "${sha:0:11}" "$sha" "$(git -C ../horizon log -1 --format=%cs)" >>"$notes"
+          printf ' a newer Horizon may need a new build.\n' >>"$notes"
+          cat "$notes" >>"$GITHUB_STEP_SUMMARY"
+
       - name: Keep the package (a run by hand)
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: hmod
-          path: ${{ runner.temp }}/out/*.hmod
+          path: |
+            ${{ runner.temp }}/out/*.hmod
+            ${{ runner.temp }}/out/notes.md
 
       - name: Release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$GITHUB_REF_NAME
-          # the tag as it is on the remote: the checkout can keep an annotated tag as a light one
-          git fetch -q --force origin "refs/tags/$tag:refs/tags/$tag"
-          notes=$RUNNER_TEMP/notes.md
-          if [[ $(git cat-file -t "$tag") == tag ]]; then
-            git tag -l --format='%(contents:subject)%0a%0a%(contents:body)' "$tag" >"$notes"
-          else
-            previous=$(git describe --tags --abbrev=0 "$tag^" 2>/dev/null || true)
-            git log --format='- %s' "${previous:+$previous..}$tag" >"$notes"
-          fi
-          printf '\nBuilt against craftorio/horizon %s.\n' "$(cat HORIZON_COMMIT)" >>"$notes"
           name=$(sed -n -E 's/^name = "(.*)"/\1/p' horizon-mod.toml | head -n 1)
-          gh release create "$tag" "$RUNNER_TEMP"/out/*.hmod -R "$GITHUB_REPOSITORY" \
-            --title "$name $tag" --notes-file "$notes" --verify-tag
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/out/*.hmod -R "$GITHUB_REPOSITORY" \
+            --title "$name $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/out/notes.md" --verify-tag

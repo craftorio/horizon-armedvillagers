@@ -63,7 +63,11 @@ Armed Villagers is a WebAssembly mod (`armed_villagers.hmod`). It is needed on t
   repository.
 
 **On upstream Horizon the mod is refused when it loads until both merge requests are in.** Until then it runs on
-Craftorio's own Horizon build, which has both.
+Craftorio's own Horizon build, which has both. For the same reason there is no community build on GitHub yet: the
+releases of our mods are built against plain upstream Horizon, and the release workflow of this mod stops at once
+with the reason in `HORIZON_UPSTREAM_BLOCKED` (upstream merge requests
+[!21471](https://gitlab.com/horizon-rust/horizon/-/merge_requests/21471) and
+[!21472](https://gitlab.com/horizon-rust/horizon/-/merge_requests/21472)).
 
 1. Put `armed_villagers.hmod` into the `horizon-mods` folder of the server and of each client.
 2. Turn the mod on in `horizon-mods.txt` with the line `mod.armed_villagers:true`.
