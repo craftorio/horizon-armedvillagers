@@ -1,0 +1,95 @@
+# A tag v<version> builds the mod to WebAssembly and publishes its .hmod on a GitHub release of that tag. Run by
+# hand (workflow_dispatch), it checks and builds the same way, publishes nothing and keeps the .hmod as the run's
+# artifact. The build: scripts/ci-sources.sh fetches craftorio/horizon at HORIZON_COMMIT (and each crate the mod
+# builds in) beside this checkout; `make wasm` runs scripts/wasm-build.sh, a copy of craftorio-launcher's
+# scripts/horizon-wasm-mod.sh. This file is the same in every wasm mod repository of ours.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        # the checkout keeps the repository's name: the build stages the mod under that name
+        working-directory: ${{ github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ${{ github.event.repository.name }}
+          fetch-depth: 0
+
+      - name: The versions agree with each other and with the tag
+        run: |
+          version() { sed -n -E 's/^version = "(.*)"/\1/p' "$1" | head -n 1; }
+          cargo=$(version Cargo.toml)
+          manifest=$(version horizon-mod.toml)
+          [[ $cargo == "$manifest" ]] || { echo "Cargo.toml says $cargo, horizon-mod.toml says $manifest"; exit 1; }
+          if [[ $GITHUB_REF_TYPE == tag && $GITHUB_REF_NAME != "v$cargo" ]]; then
+            echo "the tag is $GITHUB_REF_NAME, the version is $cargo"
+            exit 1
+          fi
+
+      - name: Horizon and the crates at their pinned commits
+        run: scripts/ci-sources.sh
+
+      - name: The Rust of the Horizon commit
+        run: |
+          rust=$(cat ../horizon/tools/ci/rust-version)
+          rustup toolchain install "$rust" --profile minimal \
+            --component rust-src,rustfmt,clippy --target wasm32-unknown-unknown
+          echo "RUSTUP_TOOLCHAIN=$rust" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            horizon/target
+            horizon-work/cargo-target
+          key: wasm-${{ runner.os }}-${{ hashFiles('*/HORIZON*_COMMIT', '*/Cargo.lock') }}
+          restore-keys: wasm-${{ runner.os }}-
+
+      - name: Checks
+        run: make check
+
+      - name: Build
+        run: make wasm OUT="$RUNNER_TEMP/out"
+
+      - name: Keep the package (a run by hand)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hmod
+          path: ${{ runner.temp }}/out/*.hmod
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$GITHUB_REF_NAME
+          # the tag as it is on the remote: the checkout can keep an annotated tag as a light one
+          git fetch -q --force origin "refs/tags/$tag:refs/tags/$tag"
+          notes=$RUNNER_TEMP/notes.md
+          if [[ $(git cat-file -t "$tag") == tag ]]; then
+            git tag -l --format='%(contents:subject)%0a%0a%(contents:body)' "$tag" >"$notes"
+          else
+            previous=$(git describe --tags --abbrev=0 "$tag^" 2>/dev/null || true)
+            git log --format='- %s' "${previous:+$previous..}$tag" >"$notes"
+          fi
+          printf '\nBuilt against craftorio/horizon %s.\n' "$(cat HORIZON_COMMIT)" >>"$notes"
+          name=$(sed -n -E 's/^name = "(.*)"/\1/p' horizon-mod.toml | head -n 1)
+          gh release create "$tag" "$RUNNER_TEMP"/out/*.hmod -R "$GITHUB_REPOSITORY" \
+            --title "$name $tag" --notes-file "$notes" --verify-tag

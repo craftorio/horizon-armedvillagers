@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Fetches what the WebAssembly build needs beside this checkout, each at its pinned commit (the release workflow
+# runs it; it works the same beside a fresh clone on any machine):
+#   ../horizon         craftorio/horizon (GitLab, public) at HORIZON_COMMIT
+#   ../horizon-<name>  each crate that Cargo.toml names by path, from github.com/craftorio/horizon-<name>, at the
+#                      commit in HORIZON_<NAME>_COMMIT (horizon-ui: HORIZON_UI_COMMIT)
+# Only the pinned commit is fetched (depth 1). A folder that is already there must be at its pinned commit; this
+# script never changes a checkout it did not make.
+set -euo pipefail
+
+repo=$(cd "$(dirname "$0")/.." && pwd)
+parent=$(dirname "$repo")
+horizon_url=https://gitlab.com/craftorio/horizon.git
+
+# reads a pin file of <checkout>
+pin() {
+  local file=$1/$2 sha
+  [[ -f $file ]] || { echo "$file: no such pin file" >&2; exit 1; }
+  sha=$(tr -d '[:space:]' <"$file")
+  [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "$file: not a full commit sha: $sha" >&2; exit 1; }
+  echo "$sha"
+}
+
+# <url> <commit> <folder>
+fetch() {
+  local url=$1 commit=$2 dir=$3 have
+  if [[ -d $dir/.git ]]; then
+    have=$(git -C "$dir" rev-parse HEAD)
+    [[ $have == "$commit" ]] || { echo "$dir is at $have, the pin is $commit" >&2; exit 1; }
+    echo "$dir: at $commit already"
+    return
+  fi
+  echo "$dir: fetching $url at $commit"
+  mkdir -p "$dir"
+  git -C "$dir" init -q
+  git -C "$dir" fetch -q --depth 1 "$url" "$commit"
+  git -C "$dir" -c advice.detachedHead=false checkout -q FETCH_HEAD
+}
+
+# the crates from checkouts beside <checkout> (path = "../horizon-<name>"), as scripts/wasm-build.sh finds them
+crates() {
+  sed -n -E 's|.*path = "\.\./(horizon-[A-Za-z0-9_-]+)".*|\1|p' "$1/Cargo.toml" | sort -u
+}
+
+horizon=$(pin "$repo" HORIZON_COMMIT)
+fetch "$horizon_url" "$horizon" "$parent/horizon"
+
+done_crates=" "
+todo=$(crates "$repo")
+while [[ -n $todo ]]; do
+  next=""
+  for name in $todo; do
+    [[ $done_crates == *" $name "* ]] && continue
+    file=$(echo "$name" | tr 'a-z-' 'A-Z_')_COMMIT
+    fetch "https://github.com/craftorio/$name.git" "$(pin "$repo" "$file")" "$parent/$name"
+    # the crate must be built against the same Horizon as the mod
+    [[ $(pin "$parent/$name" HORIZON_COMMIT) == "$horizon" ]] \
+      || { echo "$name: its HORIZON_COMMIT is not $horizon" >&2; exit 1; }
+    done_crates="$done_crates$name "
+    next="$next $(crates "$parent/$name")"
+  done
+  todo=$(echo "$next" | xargs)
+done
