@@ -35,6 +35,10 @@ fetch() {
   git -C "$dir" init -q
   git -C "$dir" fetch -q --depth 1 "$url" "$commit"
   git -C "$dir" -c advice.detachedHead=false checkout -q FETCH_HEAD
+  # One old time on every file: Cargo then takes the cached build of this commit as fresh (a new clone's files
+  # are newer than the cached fingerprints, and Cargo would build all of Horizon's path crates again). Safe only
+  # because the workflow restores a cache made with the same pins.
+  find "$dir" -path "$dir/.git" -prune -o -exec touch -h -t 200001010000 {} +
 }
 
 # the crates from checkouts beside <checkout> (path = "../horizon-<name>"), as scripts/wasm-build.sh finds them

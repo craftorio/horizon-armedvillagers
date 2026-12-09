@@ -58,8 +58,9 @@ jobs:
             ~/.cargo/git/db
             horizon/target
             horizon-work/cargo-target
-          key: wasm-${{ runner.os }}-${{ hashFiles('*/HORIZON*_COMMIT', '*/Cargo.lock') }}
-          restore-keys: wasm-${{ runner.os }}-
+          # only a cache of the same pins: scripts/ci-sources.sh dates their files back so that Cargo reuses it
+          key: wasm-${{ runner.os }}-${{ hashFiles('*/HORIZON*_COMMIT') }}-${{ hashFiles('*/Cargo.lock') }}
+          restore-keys: wasm-${{ runner.os }}-${{ hashFiles('*/HORIZON*_COMMIT') }}-
 
       - name: Checks
         run: make check
