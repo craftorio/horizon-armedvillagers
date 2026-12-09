@@ -47,6 +47,24 @@ fn a_full_village_keeps_its_timer_fresh() {
     assert_eq!(due(1, 0, Some(90_000), 90_020, DAY, false), n(0, 90_000));
 }
 
+/// The ratio alone, with no smallest count (`min_per_village = 0`), for the tests of the ratio and the pace.
+fn ratio_only() -> Params {
+    Params {
+        min_per_village: 0,
+        ..Params::default()
+    }
+}
+
+#[test]
+fn a_lone_villager_gets_two_new_guards_and_stays_a_villager() {
+    let p = Params::default();
+    assert_eq!(village(1, 0).missing(&p), 2);
+    // its only villager is not armed: that would leave the village with nobody to guard
+    assert_eq!(plan(1, 0, 1, 2, &p), (0, 2));
+    // three without a job: two are armed, and the one left still has its two guards
+    assert_eq!(plan(3, 0, 3, 2, &p), (2, 0));
+}
+
 #[test]
 fn a_village_with_no_living_villagers_gets_no_guards() {
     let p = Params::default();
@@ -59,7 +77,7 @@ fn a_village_with_no_living_villagers_gets_no_guards() {
 
 #[test]
 fn three_villagers_and_no_guards_get_one_after_the_interval() {
-    let p = Params::default();
+    let p = ratio_only();
     let v = village(3, 0);
     assert_eq!(v.missing(&p), 1);
     assert_eq!(due(1, 0, Some(0), 100, DAY, false).count, 0);
@@ -70,7 +88,7 @@ fn three_villagers_and_no_guards_get_one_after_the_interval() {
 
 #[test]
 fn a_villager_without_a_job_is_armed_first() {
-    let p = Params::default();
+    let p = ratio_only();
     // three villagers, one without a job: it takes up arms, none is spawned
     assert_eq!(plan(3, 0, 1, 1, &p), (1, 0));
     // four villagers without a job: arming one leaves three, which need one guard; no more
@@ -82,9 +100,9 @@ fn a_villager_without_a_job_is_armed_first() {
 }
 
 #[test]
-fn a_village_has_at_most_six_guards_whatever_its_size() {
+fn a_village_has_two_to_eight_guards_whatever_its_size() {
     let p = Params::default();
-    for (people, want) in [(3, 1), (18, 6), (30, 6)] {
+    for (people, want) in [(1, 2), (3, 2), (9, 3), (18, 6), (24, 8), (30, 8)] {
         let v = village(people, 0);
         assert_eq!(v.missing(&p), want);
         let d = due(v.missing(&p), v.missing(&p), None, 0, DAY, false);
@@ -92,9 +110,9 @@ fn a_village_has_at_most_six_guards_whatever_its_size() {
         assert_eq!(armed + spawned, want, "{people} villagers");
     }
     // a village at the cap, or past it, gets none
-    assert_eq!(village(30, 6).missing(&p), 0);
     assert_eq!(village(30, 8).missing(&p), 0);
-    assert_eq!(plan(30, 6, 3, 1, &p), (0, 0));
+    assert_eq!(village(30, 10).missing(&p), 0);
+    assert_eq!(plan(30, 8, 3, 1, &p), (0, 0));
 }
 
 #[test]

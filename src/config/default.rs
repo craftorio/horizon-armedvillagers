@@ -9,7 +9,9 @@ pub const DEFAULT: &str = r#"# Armed Villagers: guards for every village. The ga
 guards = 1
 villagers = 3
 # the most guards a village gets, whatever its size; a village with more keeps them but gets no new ones
-max_per_village = 6
+max_per_village = 8
+# the fewest guards a village with any villager gets (a village with no villagers gets none; the most wins)
+min_per_village = 2
 # how far a guard may be from the villagers of its village, in blocks
 village_radius = 32.0
 # a baby born this close to a guard becomes a guard when it grows up, in blocks
@@ -77,7 +79,7 @@ patrol_seconds = 20
 # a guard that cannot get where it should is moved to an open spot near the village centre after this long (0 turns
 # it off): outside the village (radius and margin), not fighting, it came no nearer home; or, anywhere, it is penned
 # in (a fenced farm, a pit). Never asleep, riding or on a lead
-stuck_seconds = 60
+stuck_seconds = 10
 # ...but only when no player within seen_range blocks looks at the guard or the spot (less than view_angle degrees
 # off its look, no block between) and none stands within 4 blocks, so nobody sees it pop away; otherwise it waits
 seen_range = 64.0

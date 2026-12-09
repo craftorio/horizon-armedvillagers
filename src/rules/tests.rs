@@ -101,7 +101,10 @@ fn only_the_three_axis_tags_are_key_tags() {
 
 #[test]
 fn one_guard_for_every_three_villagers() {
-    let p = Params::default();
+    let p = Params {
+        min_per_village: 0,
+        ..Params::default()
+    };
     let counts = [
         (0, 0),
         (1, 1),
@@ -137,17 +140,21 @@ fn the_ratio_follows_the_params() {
 }
 
 #[test]
-fn a_village_has_at_most_six_guards() {
+fn a_village_has_at_least_two_guards_and_at_most_eight() {
     let p = Params::default();
-    assert_eq!(guards_for(3, &p), 1);
+    assert_eq!(guards_for(0, &p), 0);
+    assert_eq!(guards_for(1, &p), 2);
+    assert_eq!(guards_for(3, &p), 2);
+    assert_eq!(guards_for(9, &p), 3);
     assert_eq!(guards_for(18, &p), 6);
-    assert_eq!(guards_for(30, &p), 6);
+    assert_eq!(guards_for(24, &p), 8);
+    assert_eq!(guards_for(30, &p), 8);
     // a village that has more keeps them: none are missing, none are added
     let mut village = Village::new([0, 64, 0], true);
     for i in 0..30 {
         village.add(v(i, None, [0.0; 3]));
     }
-    village.guards = (100..108).map(|i| v(i, None, [0.0; 3])).collect();
+    village.guards = (100..110).map(|i| v(i, None, [0.0; 3])).collect();
     assert_eq!(village.missing(&p), 0);
 }
 

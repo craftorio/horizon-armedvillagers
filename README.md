@@ -77,8 +77,9 @@ Craftorio's own Horizon build, which has both.
 *Guards among the villagers on a village street. A guard is a villager that the mod armed, so it keeps its place in the village.*
 
 Each level tick the mod surveys the villagers and groups the ones that stand near each other into a village. A village
-gets `ceil(villagers / 3)` guards, counted from its living villagers that are not guards: four villagers get two,
-nine get three, and no village gets more than six. The ratio and the cap are settings.
+gets `ceil(villagers / 3)` guards, counted from its living villagers that are not guards, but at least two and at most
+eight: one to six villagers get two, nine get three, and 24 or more get eight. A village with no living villagers gets
+none. The ratio, the smallest count and the cap are settings.
 
 - **Who becomes a guard.** A grown villager of the village without a job (no profession yet, or a nitwit) takes
   up arms when there is one, so the village does not grow; otherwise a new villager steps out where one of the
@@ -203,7 +204,7 @@ which is cheaper.
   and closes it behind it, with the door's sound, as a villager does on its own walks. Vanilla's brain opens doors
   only on the paths it walks itself, so before 0.9.1 such a guard stood at the door until the stuck rule moved it.
 - **Stuck guards.** A guard that cannot get where it should is moved to an open spot near the village centre after
-  60 seconds: one outside the village (its radius and margin), not fighting, that came no nearer home, and one
+  10 seconds: one outside the village (its radius and margin), not fighting, that came no nearer home, and one
   penned in anywhere, in or out of the village (a fenced farm, a pit; the ground it can walk to is small and closed,
   and does not hold the centre). It is moved only when no player sees it or the spot: none within 64 blocks has it
   less than 60 degrees off its look with no block between, and none stands within 4 blocks. Otherwise it waits. It
@@ -296,7 +297,8 @@ stay. The default file is [`examples/armed_villagers.toml`](examples/armed_villa
 | Key | Default | What it does |
 |---|---|---|
 | `[guards] guards`, `villagers` | `1`, `3` | Guards for every `villagers` villagers of a village, rounded up. |
-| `[guards] max_per_village` | `6` | The most guards a village gets; one with more keeps them, but gets no new ones. |
+| `[guards] max_per_village` | `8` | The most guards a village gets; one with more keeps them, but gets no new ones. |
+| `[guards] min_per_village` | `2` | The fewest guards a village with any villager gets; a village with no villagers gets none. |
 | `[guards] village_radius` | `32.0` | How far a guard may be from the villagers of its village, in blocks. |
 | `[guards] breed_radius` | `5.0` | A baby born this close to a guard becomes a guard. |
 | `[guards] refill_seconds` | `1200` | A village that lost guards gets one new guard this often (a game day), while no monster is near. |
@@ -308,7 +310,7 @@ stay. The default file is [`examples/armed_villagers.toml`](examples/armed_villa
 | `[home] give_up_seconds`, `moved` | `5`, `1.5` | A guard that gets no nearer to its target for 5 s gives it up until the mob moves 1.5 blocks or attacks someone. |
 | `[home] reach_above` | `2.5` | A mob in the air more than this above a guard is out of reach. |
 | `[home] patrol_seconds` | `20` | How often a guard on watch at night walks to one of its villagers. `0` turns it off. |
-| `[home] stuck_seconds` | `60` | A guard that comes no nearer home from outside the village, or is penned in, this long is moved home. `0` turns it off. |
+| `[home] stuck_seconds` | `10` | A guard that comes no nearer home from outside the village, or is penned in, this long is moved home. `0` turns it off. |
 | `[home] seen_range`, `view_angle` | `64.0`, `60.0` | ...but only when no player within this range looks at it or the spot (this many degrees off its look, no block between). |
 | `[combat] max_health` | `24.0` | A guard's max health (a vindicator's; a villager has 20). |
 | `[combat] attack_bonus` | `3.0` | Added to each blow of a sword, on top of its 5. |

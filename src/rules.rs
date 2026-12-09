@@ -32,6 +32,8 @@ pub struct Params {
     pub village_radius: f64,
     /// The most guards a village gets, whatever its size (the owner, 2026-12-09).
     pub max_per_village: usize,
+    /// The fewest guards a village with any villager gets (the owner, 2026-12-09).
+    pub min_per_village: usize,
 }
 
 impl Default for Params {
@@ -40,7 +42,8 @@ impl Default for Params {
             guards: 1,
             villagers: 3,
             village_radius: 32.0,
-            max_per_village: 6,
+            max_per_village: 8,
+            min_per_village: 2,
         }
     }
 }
@@ -105,10 +108,17 @@ pub fn missing_goals(goals: &[&str], targets: &[&str]) -> MissingGoals {
     }
 }
 
-/// Guards a village of `regular` villagers gets: `ceil(n * guards / villagers)`, at most `max_per_village`. A village
-/// with more (an older world, a lower cap) keeps them all; it only gets no new ones.
+/// Guards a village of `regular` villagers gets: `ceil(n * guards / villagers)`, at least `min_per_village` and at
+/// most `max_per_village` (the cap wins). A village with no villagers gets none, and `guards = 0` turns guards off. A
+/// village with more (an older world, a lower cap) keeps them all; it only gets no new ones.
 pub fn guards_for(regular: usize, p: &Params) -> usize {
-    (regular * p.guards).div_ceil(p.villagers.max(1)).min(p.max_per_village)
+    if regular == 0 || p.guards == 0 {
+        return 0;
+    }
+    (regular * p.guards)
+        .div_ceil(p.villagers.max(1))
+        .max(p.min_per_village)
+        .min(p.max_per_village)
 }
 
 /// What a guard id holds in its off hand: every guard carries a sword or an axe, every second one a shield too. Archers are
