@@ -174,8 +174,8 @@ impl Village {
         let n = self.regular.len().max(1) as f64;
         let mut c = [0.0; 3];
         for v in &self.regular {
-            for axis in 0..3 {
-                c[axis] += v.pos[axis] / n;
+            for (sum, p) in c.iter_mut().zip(v.pos.iter()) {
+                *sum += p / n;
             }
         }
         c
