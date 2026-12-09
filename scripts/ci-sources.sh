@@ -7,6 +7,8 @@
 # The GitHub releases are for the community, so they are built against plain upstream Horizon. A package built
 # against our fork (HORIZON_COMMIT) calls the fork's own functions, and upstream refuses it. Our own server builds
 # the mods from our fork itself (craftorio-launcher's horizon-release); this script is not used there.
+# With HORIZON_UPSTREAM=latest (the upstream watch, .github/workflows/upstream-watch.yml) ../horizon is the newest
+# commit of upstream main instead of the pin, and the crates are not asked to pin it.
 # Only the pinned commit is fetched (depth 1). A folder that is already there must be at its pinned commit; this
 # script never changes a checkout it did not make.
 set -euo pipefail
@@ -24,10 +26,13 @@ pin() {
   echo "$sha"
 }
 
-# <url> <commit> <folder>
+# <url> <commit or branch> <folder>
 fetch() {
   local url=$1 commit=$2 dir=$3 have
-  if [[ -e $dir/.git ]]; then
+  if [[ -e $dir/.git && $commit == main ]]; then
+    echo "$dir is there already: the watch needs a fresh upstream main" >&2
+    exit 1
+  elif [[ -e $dir/.git ]]; then
     have=$(git -C "$dir" rev-parse HEAD)
     [[ $have == "$commit" ]] || { echo "$dir is at $have, the pin is $commit" >&2; exit 1; }
     echo "$dir: at $commit already"
@@ -49,8 +54,14 @@ crates() {
   sed -n -E 's|.*path = "\.\./(horizon-[A-Za-z0-9_-]+)".*|\1|p' "$1/Cargo.toml" | sort -u
 }
 
-horizon=$(pin "$repo" HORIZON_UPSTREAM_COMMIT)
-fetch "$horizon_url" "$horizon" "$parent/horizon"
+if [[ ${HORIZON_UPSTREAM:-pin} == latest ]]; then
+  fetch "$horizon_url" main "$parent/horizon"
+  horizon=$(git -C "$parent/horizon" rev-parse HEAD)
+  echo "upstream main is $horizon"
+else
+  horizon=$(pin "$repo" HORIZON_UPSTREAM_COMMIT)
+  fetch "$horizon_url" "$horizon" "$parent/horizon"
+fi
 
 done_crates=" "
 todo=$(crates "$repo")
@@ -60,8 +71,8 @@ while [[ -n $todo ]]; do
     [[ $done_crates == *" $name "* ]] && continue
     file=$(echo "$name" | tr 'a-z-' 'A-Z_')_COMMIT
     fetch "https://github.com/craftorio/$name.git" "$(pin "$repo" "$file")" "$parent/$name"
-    # the crate must be built against the same Horizon as the mod
-    [[ $(pin "$parent/$name" HORIZON_UPSTREAM_COMMIT) == "$horizon" ]] \
+    # the crate must be built against the same Horizon as the mod (the watch tries it on upstream main as it is)
+    [[ ${HORIZON_UPSTREAM:-pin} == latest || $(pin "$parent/$name" HORIZON_UPSTREAM_COMMIT) == "$horizon" ]] \
       || { echo "$name: its HORIZON_UPSTREAM_COMMIT is not $horizon" >&2; exit 1; }
     done_crates="$done_crates$name "
     next="$next $(crates "$parent/$name")"

@@ -67,7 +67,10 @@ Craftorio's own Horizon build, which has both. For the same reason there is no c
 releases of our mods are built against plain upstream Horizon, and the release workflow of this mod stops at once
 with the reason in `HORIZON_UPSTREAM_BLOCKED` (upstream merge requests
 [!21471](https://gitlab.com/horizon-rust/horizon/-/merge_requests/21471) and
-[!21472](https://gitlab.com/horizon-rust/horizon/-/merge_requests/21472)).
+[!21472](https://gitlab.com/horizon-rust/horizon/-/merge_requests/21472)). A watch builds the mod against the newest
+upstream main every 3 days (`.github/workflows/upstream-watch.yml`): it passes while the only errors are the calls
+that the `calls:` line of `HORIZON_UPSTREAM_BLOCKED` names, says so when upstream has them all, and fails when
+something new breaks.
 
 1. Put `armed_villagers.hmod` into the `horizon-mods` folder of the server and of each client.
 2. Turn the mod on in `horizon-mods.txt` with the line `mod.armed_villagers:true`.

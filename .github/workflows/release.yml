@@ -5,32 +5,50 @@
 # server builds from). The build: scripts/ci-sources.sh fetches upstream Horizon (and each crate the mod builds in)
 # beside this checkout; `make wasm` runs scripts/wasm-build.sh, a copy of craftorio-launcher's
 # scripts/horizon-wasm-mod.sh. A mod that needs what upstream does not have yet keeps the reason in
-# HORIZON_UPSTREAM_BLOCKED: the run stops at once with it, and no package is made. This file is the same in every
-# wasm mod repository of ours.
+# HORIZON_UPSTREAM_BLOCKED: the run stops at once with it, and no package is made. With the input horizon=latest
+# (.github/workflows/upstream-watch.yml calls it so, every 3 days) the same steps check and build against the newest
+# upstream main instead of the pin, publish nothing, and scripts/ci-upstream-report.sh writes the verdict. This file
+# is the same in every wasm mod repository of ours.
 name: release
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      horizon:
+        description: "pin: HORIZON_UPSTREAM_COMMIT; latest: upstream main now (no package)"
+        type: choice
+        options: [pin, latest]
+        default: pin
+  workflow_call:
+    inputs:
+      horizon:
+        type: string
+        default: pin
 
 permissions:
   contents: write
 
 env:
   CARGO_TERM_COLOR: always
+  # pin (a tag, a run by hand) or latest (the upstream watch)
+  HORIZON_UPSTREAM: ${{ inputs.horizon || 'pin' }}
 
 jobs:
   release:
     runs-on: ubuntu-latest
     defaults:
       run:
-        # the checkout keeps the repository's name: the build stages the mod under that name
-        working-directory: ${{ github.event.repository.name }}
+        # pipefail: a check piped into tee still fails the step
+        shell: bash
+        # the checkout keeps the repository's name: the build stages the mod under that name (a scheduled run has no
+        # repository in its event: "mod" then)
+        working-directory: ${{ github.event.repository.name || 'mod' }}
     steps:
       - uses: actions/checkout@v4
         with:
-          path: ${{ github.event.repository.name }}
+          path: ${{ github.event.repository.name || 'mod' }}
           fetch-depth: 0
 
       - name: The versions agree with each other and with the tag
@@ -45,6 +63,7 @@ jobs:
           fi
 
       - name: Upstream Horizon has what the mod needs
+        if: env.HORIZON_UPSTREAM == 'pin'
         run: |
           if [[ -f HORIZON_UPSTREAM_BLOCKED ]]; then
             reason=$(tr '\n' ' ' <HORIZON_UPSTREAM_BLOCKED)
@@ -53,7 +72,10 @@ jobs:
           fi
 
       - name: Upstream Horizon and the crates at their pinned commits
-        run: scripts/ci-sources.sh
+        id: sources
+        run: |
+          scripts/ci-sources.sh
+          echo "horizon=$(git -C ../horizon rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: The Rust of the Horizon commit
         run: |
@@ -71,16 +93,35 @@ jobs:
             horizon/target
             horizon-work/cargo-target
           # only a cache of the same pins: scripts/ci-sources.sh dates their files back so that Cargo reuses it
-          key: wasm-${{ runner.os }}-${{ hashFiles('*/HORIZON*_COMMIT') }}-${{ hashFiles('*/Cargo.lock') }}
-          restore-keys: wasm-${{ runner.os }}-${{ hashFiles('*/HORIZON*_COMMIT') }}-
+          key: wasm-${{ runner.os }}-${{ steps.sources.outputs.horizon }}-${{ hashFiles('*/HORIZON*_COMMIT') }}-${{ hashFiles('*/Cargo.lock') }}
+          restore-keys: wasm-${{ runner.os }}-${{ steps.sources.outputs.horizon }}-${{ hashFiles('*/HORIZON*_COMMIT') }}-
 
+      # the logs go to $RUNNER_TEMP/logs for the watch's verdict; a mod that waits for upstream (blocked) goes on
+      # to the verdict when the watch's checks fail, which decides then
       - name: Checks
-        run: make check
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          if ! make check 2>&1 | tee "$RUNNER_TEMP/logs/check.log"; then
+            touch "$RUNNER_TEMP/logs/failed"
+            [[ $HORIZON_UPSTREAM == latest && -f HORIZON_UPSTREAM_BLOCKED ]] || exit 1
+          fi
 
       - name: Build
-        run: make wasm OUT="$RUNNER_TEMP/out"
+        run: |
+          [[ -f $RUNNER_TEMP/logs/failed ]] && exit 0
+          if ! make wasm OUT="$RUNNER_TEMP/out" 2>&1 | tee "$RUNNER_TEMP/logs/build.log"; then
+            touch "$RUNNER_TEMP/logs/failed"
+            [[ $HORIZON_UPSTREAM == latest && -f HORIZON_UPSTREAM_BLOCKED ]] || exit 1
+          else
+            touch "$RUNNER_TEMP/logs/built"
+          fi
+
+      - name: Verdict of the upstream watch
+        if: always() && env.HORIZON_UPSTREAM == 'latest'
+        run: scripts/ci-upstream-report.sh "$RUNNER_TEMP/logs"
 
       - name: Release notes
+        if: env.HORIZON_UPSTREAM == 'pin'
         run: |
           notes=$RUNNER_TEMP/out/notes.md
           if [[ $GITHUB_REF_TYPE == tag ]]; then
@@ -103,7 +144,7 @@ jobs:
           cat "$notes" >>"$GITHUB_STEP_SUMMARY"
 
       - name: Keep the package (a run by hand)
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && env.HORIZON_UPSTREAM == 'pin'
         uses: actions/upload-artifact@v4
         with:
           name: hmod
@@ -112,7 +153,7 @@ jobs:
             ${{ runner.temp }}/out/notes.md
 
       - name: Release
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' && env.HORIZON_UPSTREAM == 'pin'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

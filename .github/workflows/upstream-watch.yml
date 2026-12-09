@@ -1,0 +1,21 @@
+# The upstream watch: every 3 days (06:00 UTC on days 1, 4, 7... of the month; GitHub's cron cannot say "every 72
+# hours", so the gap at a month's end is 1 or 2 days) and by hand, the release workflow's own steps check and build
+# the mod against the newest upstream Horizon main instead of HORIZON_UPSTREAM_COMMIT. It publishes nothing and
+# never moves the pin. The job summary names the upstream commit: the newest that builds, or the first error. A
+# failed run means the owner must look (GitHub mails him). A mod with HORIZON_UPSTREAM_BLOCKED fails only when
+# something new breaks (scripts/ci-upstream-report.sh). This file is the same in every wasm mod repository of ours.
+name: upstream-watch
+
+on:
+  schedule:
+    - cron: "0 6 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  watch:
+    uses: ./.github/workflows/release.yml
+    with:
+      horizon: latest
