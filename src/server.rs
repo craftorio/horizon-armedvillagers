@@ -25,6 +25,8 @@ mod kit;
 mod refill;
 mod shield;
 mod sleep;
+mod stuck;
+mod walk;
 
 /// Item keys are resolved once at registration, then reused every tick.
 static ITEMS: OnceLock<Items> = OnceLock::new();

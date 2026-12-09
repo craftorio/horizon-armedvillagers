@@ -49,6 +49,12 @@ pub struct Settings {
     pub hunt_species: Vec<String>,
     /// The hostile species fought when near a villager or attacking.
     pub near_species: Vec<String>,
+    /// Ticks a guard outside its village may come no nearer home before it is moved home; 0 turns it off.
+    pub stuck: i64,
+    /// A stuck guard is moved home only when no player within this range, in blocks, looks at it or the spot...
+    pub seen_range: f64,
+    /// ...within this many degrees of its look.
+    pub view_angle: f64,
     /// A guard this near a creeper steps back from it, in blocks.
     pub creeper_avoid: f64,
     /// How near a villager a mob of `near_species` is fought, in blocks.
@@ -178,6 +184,9 @@ impl Settings {
             near_species: texts(f, d, "enemies", "near_species")?,
             near_villager: number(f, d, "enemies", "near_villager", 0.0, 64.0)?,
             creeper_avoid: number(f, d, "enemies", "creeper_avoid", 0.0, 32.0)?,
+            stuck: i64::from(count(f, d, "home", "stuck_seconds", 0, 3600)?) * 20,
+            seen_range: number(f, d, "home", "seen_range", 0.0, 512.0)?,
+            view_angle: number(f, d, "home", "view_angle", 0.0, 180.0)?,
             weapons: Weapons {
                 sword: number(f, d, "weapons", "sword", 0.0, 1.0)?,
                 axe: number(f, d, "weapons", "axe", 0.0, 1.0)?,

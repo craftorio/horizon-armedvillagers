@@ -115,6 +115,10 @@ struct State {
     next_patrol: i64,
     /// The target out of sight, and since when.
     unseen: Option<(u32, i64)>,
+    /// Since when the guard has come no nearer home from outside the village.
+    stuck: super::stuck::Watch,
+    /// The path of the mod's own the guard walks (`rules::walk`).
+    route: Option<super::walk::Route>,
 }
 
 static STATES: Mutex<Option<HashMap<LevelRef, HashMap<u32, State>>>> = Mutex::new(None);
@@ -240,6 +244,11 @@ fn one(
         st.chase = None;
         return;
     }
+    let fighting = st.chase.is_some() || mob.target(host).is_some();
+    if super::stuck::rescue(host, guard, &mut st.stuck, centre, fighting, now, cfg) {
+        st.returning = false;
+        return;
+    }
     let pos = guard.villager.pos;
     // a creeper near: step back from it, in a fight too, and drop a target that would lead into it
     if let Some((to, run)) = creeper::flee(pos, near, cfg.creeper_avoid) {
@@ -314,14 +323,16 @@ fn one(
     let was = st.unseen.filter(|(id, _)| *id == tid).map(|(_, t)| t);
     let (since, lost) = home::lost_from_sight(seen, aim, pos[1], at[1], was, now);
     st.unseen = since.map(|t| (tid, t));
-    if give_up || lost {
+    // a target with no path that keeps off big drops (across a trench, in a pit) is given up as out of reach
+    let walkable = give_up || lost || super::walk::go(host, guard, &mut st.route, at, cfg.chase_speed, now);
+    if give_up || lost || !walkable {
+        st.route = None;
         home::ignore(&mut st.ignored, Ignored { id: tid, pos: at });
         st.chase = None;
         let _ = mob.set_target(host, None);
         let _ = mob.stop(host);
         return;
     }
-    let _ = mob.move_to(host, at, cfg.chase_speed);
     if !seen {
         return;
     }
@@ -360,7 +371,9 @@ fn idle(
     }
     let seed = (now as u64 / 20).wrapping_mul(0x9E37_79B9) ^ u64::from(guard.villager.id);
     if let Some(at) = home::patrol_point(villagers, seed) {
-        let _ = mob.move_to(host, at, WALK);
+        // a point with no path that keeps off big drops is skipped: another is taken next time
+        st.route = None;
+        let _ = super::walk::go(host, guard, &mut st.route, at, WALK, now);
     }
     st.next_patrol = now + i64::from(cfg.home.patrol) + i64::from(guard.villager.id % 40);
 }

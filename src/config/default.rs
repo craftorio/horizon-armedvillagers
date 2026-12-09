@@ -74,6 +74,14 @@ reach_above = 2.5
 # a guard on watch at night walks to one of its village's people this often, in seconds (0 turns it off); by day
 # an idle guard lives as a villager does and is only kept inside the village
 patrol_seconds = 20
+# a guard that cannot get where it should is moved to an open spot near the village centre after this long (0 turns
+# it off): outside the village (radius and margin), not fighting, it came no nearer home; or, anywhere, it is penned
+# in (a fenced farm, a pit). Never asleep, riding or on a lead
+stuck_seconds = 60
+# ...but only when no player within seen_range blocks looks at the guard or the spot (less than view_angle degrees
+# off its look, no block between) and none stands within 4 blocks, so nobody sees it pop away; otherwise it waits
+seen_range = 64.0
+view_angle = 60.0
 
 [alert]
 # when a villager is hurt by a mob or a player, the guards of its village within this many blocks of it attack

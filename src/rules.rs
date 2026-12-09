@@ -9,8 +9,12 @@ pub mod care;
 pub mod combat;
 pub mod creeper;
 pub mod home;
+pub mod pen;
 pub mod refill;
 pub mod sleep;
+pub mod stuck;
+pub mod view;
+pub mod walk;
 pub mod weapon;
 
 /// The numbers of village grouping, from the config. The ratio is `guards` guards for every `villagers` villagers

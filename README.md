@@ -192,6 +192,17 @@ which is cheaper.
   monster attacks someone, and gives up a target out of its sight for 2 seconds, or at once when it is out of
   sight more than 3 blocks below the guard's feet; it then leaves it alone as above. It turns its head only to a
   target it sees.
+- **No big drops.** A guard runs to its target and walks its night watch on paths the mod finds itself, which never
+  step down more than one block, so it does not jump into a trench or a pit. Vanilla's paths drop up to three
+  blocks, and the mod cannot change that. A target with no such path near (across a trench, in a pit) is given up
+  as above. The walk home and the villager's own day life still use vanilla's paths; a knock can still throw a
+  guard into a hole. For those cases there is the next rule.
+- **Stuck guards.** A guard that cannot get where it should is moved to an open spot near the village centre after
+  60 seconds: one outside the village (its radius and margin), not fighting, that came no nearer home, and one
+  penned in anywhere, in or out of the village (a fenced farm, a pit; the ground it can walk to is small and closed,
+  and does not hold the centre). It is moved only when no player sees it or the spot: none within 64 blocks has it
+  less than 60 degrees off its look with no block between, and none stands within 4 blocks. Otherwise it waits. It
+  is never moved asleep, riding or on a lead.
 - **How a guard fights.** A guard walks at a villager's pace and runs to reach its target at about 4.8
   blocks a second, a little faster than it walks home (4.3) or a villager flees (4.1); a zombie walks 2.4. It faces its target, not the player near it, and goes straight at it:
   the villager's own fear of monsters, which made guards run in circles and be bitten from behind, does not move a
@@ -266,6 +277,8 @@ stay. The default file is [`examples/armed_villagers.toml`](examples/armed_villa
 | `[home] give_up_seconds`, `moved` | `5`, `1.5` | A guard that gets no nearer to its target for 5 s gives it up until the mob moves 1.5 blocks or attacks someone. |
 | `[home] reach_above` | `2.5` | A mob in the air more than this above a guard is out of reach. |
 | `[home] patrol_seconds` | `20` | How often a guard on watch at night walks to one of its villagers. `0` turns it off. |
+| `[home] stuck_seconds` | `60` | A guard that comes no nearer home from outside the village, or is penned in, this long is moved home. `0` turns it off. |
+| `[home] seen_range`, `view_angle` | `64.0`, `60.0` | ...but only when no player within this range looks at it or the spot (this many degrees off its look, no block between). |
 | `[combat] max_health` | `24.0` | A guard's max health (a vindicator's; a villager has 20). |
 | `[combat] attack_bonus` | `3.0` | Added to each blow of a sword, on top of its 5. |
 | `[combat] knockback` | `0.5` | The extra push of a guard's blow. |
