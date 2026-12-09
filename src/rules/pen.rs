@@ -39,7 +39,7 @@ pub fn standable(ground_top: Option<f64>, feet_free: bool, head_free: bool) -> b
 /// Whether a block lets a guard through: nothing to bump into (or a wooden door, which villagers open), and no
 /// water or lava.
 pub fn free(no_collision: bool, id: &str) -> bool {
-    let door = id.ends_with("_door") && id != "minecraft:iron_door";
+    let door = super::door::mob_door(id);
     let fluid = matches!(id, "minecraft:water" | "minecraft:lava" | "minecraft:bubble_column");
     (no_collision || door) && !fluid
 }

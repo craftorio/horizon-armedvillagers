@@ -199,6 +199,9 @@ which is cheaper.
   blocks, and the mod cannot change that. A target with no such path near (across a trench, in a pit) is given up
   as above. The walk home and the villager's own day life still use vanilla's paths; a knock can still throw a
   guard into a hole. For those cases there is the next rule.
+- **Doors.** A guard the mod walks (home, to a fight, on watch) opens a shut wooden or copper door just ahead of it
+  and closes it behind it, with the door's sound, as a villager does on its own walks. Vanilla's brain opens doors
+  only on the paths it walks itself, so before 0.9.1 such a guard stood at the door until the stuck rule moved it.
 - **Stuck guards.** A guard that cannot get where it should is moved to an open spot near the village centre after
   60 seconds: one outside the village (its radius and margin), not fighting, that came no nearer home, and one
   penned in anywhere, in or out of the village (a fenced farm, a pit; the ground it can walk to is small and closed,

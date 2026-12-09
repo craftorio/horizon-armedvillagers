@@ -8,6 +8,7 @@ pub mod armour;
 pub mod care;
 pub mod combat;
 pub mod creeper;
+pub mod door;
 pub mod drops;
 pub mod eat;
 pub mod egg;

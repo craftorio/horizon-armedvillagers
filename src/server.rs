@@ -19,6 +19,7 @@ mod alert;
 mod beds;
 mod care;
 mod combat;
+mod door;
 mod drops;
 mod eat;
 pub(crate) mod egg;
@@ -255,6 +256,7 @@ pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef)
     eat::run(host, level, &seen, items, &cfg);
     combat::run(host, level, &seen, &cfg);
     home::run(host, level, &seen, &homes, night, &cfg);
+    door::run(host, level, &seen);
     beds::run(host, level, &seen, night.is_some());
 
     for village in &villages {
