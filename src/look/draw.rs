@@ -140,6 +140,8 @@ impl EntityRenderLayer for GuardLayer {
             main_item: g.main.is_some(),
             off_item: g.off.is_some(),
             sleeping: asleep,
+            eat: g.eat,
+            eat_ticks: g.eat_ticks,
         });
         d.model_frame();
         d.translate([0.0, FEET, 0.0]);

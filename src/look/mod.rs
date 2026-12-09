@@ -13,7 +13,9 @@ mod art;
 mod cache;
 #[cfg(test)]
 mod cloth;
+mod crumbs;
 mod draw;
+mod eating;
 pub mod face;
 mod kept;
 pub mod mark;

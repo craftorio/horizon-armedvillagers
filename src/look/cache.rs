@@ -6,15 +6,17 @@
 //! (or is teleported there, or re-equipped) is in the cache already, and its look shows on the first frame.
 //!
 //! A swing starts when a guard's hit counter changes. The tick only notes it; the first frame after starts it on
-//! the frame's clock, so a swing may start a tick late but always plays from its start.
+//! the frame's clock, so a swing may start a tick late but always plays from its start. A meal (`mark::Eat`) starts
+//! and ends on the frames' clock the same way; a meal a hit stopped ends at once.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicI64, Ordering};
 
 use mod_api::{AttachmentHolder, AttachmentQueries, ClientHost, Compound, ItemStack};
 
-use super::mark::{GuardLook, LOOK};
-use super::pose;
+use super::mark::{Eat, GuardLook, LOOK};
+use super::{crumbs, eating, pose};
 
 /// A guard as the cache keeps it.
 #[derive(Clone, Debug, Default)]
@@ -29,6 +31,12 @@ struct Entry {
     off: Option<ItemStack>,
     /// Within [`NEAR`] blocks of the camera at the last tick.
     near: bool,
+    /// A meal the tick saw begin, or end eaten, that no frame has started or ended yet.
+    eat_due: bool,
+    eat_end_due: bool,
+    /// When the meal began and, eaten, ended, on the frames' clock.
+    eat_start: Option<f64>,
+    eat_end: Option<f64>,
 }
 
 /// Whether a tick refreshes the entry of guard `id`: the ones a frame asked for since the last tick (their look may
@@ -51,6 +59,9 @@ pub struct Drawn {
     pub off: Option<ItemStack>,
     /// Whether it is near enough for the clothing pass.
     pub near: bool,
+    /// How far the eating pose is in, 0 to 1, and the ticks since the meal began.
+    pub eat: f32,
+    pub eat_ticks: f32,
 }
 
 #[derive(Default)]
@@ -85,12 +96,24 @@ pub fn drawn(id: u32, now: f64) -> Option<Drawn> {
             e.swing_start = Some(now);
         }
         let attack = pose::swing_progress(e.swing_start.map(|s| s as f32), now as f32);
+        if std::mem::take(&mut e.eat_due) {
+            e.eat_start = Some(now);
+            e.eat_end = None;
+        }
+        if std::mem::take(&mut e.eat_end_due) && e.eat_start.is_some() {
+            e.eat_end = Some(now);
+        }
+        let f = |t: Option<f64>| t.map(|t| (t - now) as f32);
+        // the clock relative to now keeps the frame's large tick counts out of f32
+        let (eat, eat_ticks) = eating::weight(f(e.eat_start), f(e.eat_end), 0.0);
         Some(Drawn {
             look: e.look.clone(),
             attack,
             main: e.main.clone(),
             off: e.off.clone(),
             near: e.near,
+            eat,
+            eat_ticks,
         })
     })
 }
@@ -99,19 +122,48 @@ pub fn drawn(id: u32, now: f64) -> Option<Drawn> {
 /// tick reads them again when they changed.
 fn next(old: Option<Entry>, look: GuardLook) -> Entry {
     match old {
-        Some(old) => Entry {
-            swing_due: old.swing_due || old.look.swings != look.swings,
-            swing_start: old.swing_start,
-            main: old.main.filter(|_| old.look.worn.main == look.worn.main),
-            off: old.off.filter(|_| old.look.worn.off == look.worn.off),
-            near: old.near,
-            look,
-        },
-        // the first sight of a guard starts no swing
+        Some(old) => {
+            let mut e = Entry {
+                swing_due: old.swing_due || old.look.swings != look.swings,
+                swing_start: old.swing_start,
+                main: old.main.filter(|_| old.look.worn.main == look.worn.main),
+                off: old.off.filter(|_| old.look.worn.off == look.worn.off),
+                near: old.near,
+                eat_due: old.eat_due,
+                eat_end_due: old.eat_end_due,
+                eat_start: old.eat_start,
+                eat_end: old.eat_end,
+                look,
+            };
+            meal(&mut e, old.look.eat);
+            e
+        }
+        // the first sight of a guard starts no swing, but a meal under way shows
         None => Entry {
+            eat_due: look.eat == Eat::Eating,
             look,
             ..Entry::default()
         },
+    }
+}
+
+/// A change of the meal on entry `e`, which was `was`: a meal begins, or ends eaten (the pose blends back), or a hit
+/// stops it (the pose ends now).
+fn meal(e: &mut Entry, was: Eat) {
+    match (was, e.look.eat) {
+        (Eat::Eating, Eat::Eating) => {}
+        (_, Eat::Eating) => {
+            e.eat_due = true;
+            e.eat_end_due = false;
+        }
+        (Eat::Eating, Eat::None) => e.eat_end_due = true,
+        (Eat::Eating, Eat::Stopped) => {
+            e.eat_due = false;
+            e.eat_end_due = false;
+            e.eat_start = None;
+            e.eat_end = None;
+        }
+        _ => {}
     }
 }
 
@@ -174,7 +226,17 @@ pub fn tick(host: &mut dyn ClientHost) {
             }
         });
     }
+    let meals: Vec<_> = with(|c| {
+        c.guards
+            .iter()
+            .filter_map(|(id, e)| Some((host.entity(*id)?, e.look.eat, e.main.clone())))
+            .collect()
+    });
+    crumbs::tick(host, &meals, TICKS.fetch_add(1, Ordering::Relaxed));
 }
+
+/// Client ticks counted, to seed the crumbs.
+static TICKS: AtomicI64 = AtomicI64::new(0);
 
 #[cfg(test)]
 mod tests {
@@ -203,6 +265,60 @@ mod tests {
         assert_eq!(mid.attack, 0.5);
         assert_eq!(drawn(77, 107.0).unwrap().attack, 0.0);
         with(|c| c.guards.remove(&77));
+    }
+
+    fn eats(eat: Eat) -> GuardLook {
+        GuardLook {
+            eat,
+            ..GuardLook::default()
+        }
+    }
+
+    #[test]
+    fn a_meal_starts_on_a_frame_and_blends_back_when_eaten() {
+        let e = next(Some(next(None, eats(Eat::None))), eats(Eat::Eating));
+        with(|c| c.guards.insert(78, e));
+        let first = drawn(78, 200.0).unwrap();
+        assert_eq!((first.eat, first.eat_ticks), (0.0, 0.0));
+        let mid = drawn(78, 216.0).unwrap();
+        assert_eq!((mid.eat, mid.eat_ticks), (1.0, 16.0));
+        // eaten: the tick sees None, the next frame starts the way back
+        with(|c| {
+            let old = c.guards.remove(&78).unwrap();
+            c.guards.insert(78, next(Some(old), eats(Eat::None)));
+        });
+        assert_eq!(drawn(78, 233.0).unwrap().eat, 1.0);
+        let back = drawn(78, 235.5).unwrap().eat;
+        assert!(back > 0.0 && back < 1.0, "{back}");
+        assert_eq!(drawn(78, 238.0).unwrap().eat, 0.0);
+        with(|c| c.guards.remove(&78));
+    }
+
+    #[test]
+    fn a_stopped_meal_ends_at_once() {
+        let e = next(Some(next(None, eats(Eat::None))), eats(Eat::Eating));
+        with(|c| c.guards.insert(79, e));
+        let _ = drawn(79, 300.0);
+        assert_eq!(drawn(79, 310.0).unwrap().eat, 1.0);
+        with(|c| {
+            let old = c.guards.remove(&79).unwrap();
+            c.guards.insert(79, next(Some(old), eats(Eat::Stopped)));
+        });
+        assert_eq!(drawn(79, 310.1).unwrap().eat, 0.0);
+        // the next meal starts again
+        with(|c| {
+            let old = c.guards.remove(&79).unwrap();
+            c.guards.insert(79, next(Some(old), eats(Eat::Eating)));
+        });
+        let _ = drawn(79, 900.0);
+        assert_eq!(drawn(79, 905.0).unwrap().eat, 1.0);
+        with(|c| c.guards.remove(&79));
+    }
+
+    #[test]
+    fn a_guard_first_seen_eating_shows_its_meal() {
+        assert!(next(None, eats(Eat::Eating)).eat_due);
+        assert!(!next(None, eats(Eat::Stopped)).eat_due);
     }
 
     #[test]

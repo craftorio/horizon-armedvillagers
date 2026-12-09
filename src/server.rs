@@ -120,7 +120,7 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, cfg: &Settings, s: &Se
         kit::keep_weapon(host, living, s, &items.armour);
     }
     // the look is marked after the kit, so the client never draws a hand the kit is about to fill
-    look::mark::update(host, s.entity);
+    look::mark::update(host, s.entity, eat::state(id));
 
     // A guard can see across its village. The modifier is permanent and unique by id, so re-arming never stacks
     // it. The speed, the health and the level's stats are `combat`'s.

@@ -22,6 +22,37 @@ pub struct GuardLook {
     pub worn: Worn,
     /// Its face variant (`look::face::FACES`).
     pub face: String,
+    /// Its meal (`rules::eat`): a client cannot read the use of another entity's item.
+    pub eat: Eat,
+}
+
+/// A guard's meal as its clients see it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Eat {
+    /// Not eating, or the meal was eaten: the pose blends back.
+    #[default]
+    None,
+    Eating,
+    /// A hit stopped the meal: the pose ends at once.
+    Stopped,
+}
+
+impl Eat {
+    fn byte(self) -> i8 {
+        match self {
+            Eat::None => 0,
+            Eat::Eating => 1,
+            Eat::Stopped => 2,
+        }
+    }
+
+    fn of(b: i8) -> Eat {
+        match b {
+            1 => Eat::Eating,
+            2 => Eat::Stopped,
+            _ => Eat::None,
+        }
+    }
 }
 
 /// The villager type `minecraft:plains` as `plains`; a type of another namespace stays whole.
@@ -38,6 +69,7 @@ pub fn encode(l: &GuardLook) -> Compound {
     c.insert("Aggressive".into(), Tag::Byte(i8::from(l.aggressive)));
     c.insert("Swings".into(), Tag::Int(l.swings as i32));
     c.insert("Face".into(), Tag::String(l.face.as_str().into()));
+    c.insert("Eat".into(), Tag::Byte(l.eat.byte()));
     worn::encode(&l.worn, &mut c);
     c
 }
@@ -58,12 +90,17 @@ pub fn decode(c: &Compound) -> GuardLook {
         _ => String::new(),
     };
     let face = text("Face");
+    let eat = match c.get(&"Eat".into()) {
+        Some(Tag::Byte(b)) => Eat::of(*b),
+        _ => Eat::None,
+    };
     GuardLook {
         variant,
         aggressive,
         swings,
         worn: worn::decode(c),
         face,
+        eat,
     }
 }
 
@@ -138,9 +175,9 @@ pub fn fighting(aggressive_flag: bool, no_ai: bool) -> bool {
     aggressive_flag && !no_ai
 }
 
-/// Marks guard `e` with its type, its face, and its aggression, and counts the hits it
+/// Marks guard `e` with its type, its face, its aggression and its meal `eat`, and counts the hits it
 /// landed. Writes only on a change.
-pub fn update(host: &mut dyn ServerHost, e: EntityRef) {
+pub fn update(host: &mut dyn ServerHost, e: EntityRef, eat: Eat) {
     let tags = e.tags(&*host).unwrap_or_default();
     use super::face::{FACE_TAG, FACES};
     let face = variant(host, e, &tags, FACE_TAG, &FACES, 0);
@@ -162,6 +199,7 @@ pub fn update(host: &mut dyn ServerHost, e: EntityRef) {
         swings,
         worn: worn::read(host, e),
         face: face.to_owned(),
+        eat,
     };
     if let Some(value) = change(old.as_ref(), new) {
         let _ = LOOK.set(host, holder, value);
@@ -186,6 +224,7 @@ mod tests {
             swings,
             worn: Worn::default(),
             face: "patch".to_owned(),
+            eat: Eat::None,
         }
     }
 
@@ -193,6 +232,13 @@ mod tests {
     fn the_codec_keeps_the_look() {
         let l = look("taiga", true, 7);
         assert_eq!(decode(&encode(&l)), l);
+        for eat in [Eat::None, Eat::Eating, Eat::Stopped] {
+            let l = GuardLook {
+                eat,
+                ..look("snow", false, 1)
+            };
+            assert_eq!(decode(&encode(&l)), l);
+        }
     }
 
     #[test]

@@ -253,10 +253,12 @@ Each guard looks around on a regular round (every 4 seconds by default).
   from 4 to 24 in about 80 seconds. Nothing else stops it: not a target, its own blows, sleep or the watch. A guard
   with a level (more health) heals as much more, so it is full as soon: one with 81.6 health went from 5 to 80 in
   90 seconds.
-- **Bread.** When its rest starts and it misses at least 6 health, a guard first eats a bread, as a witch drinks: the
-  bread in its main hand for 1.6 seconds, then 6 health at once (more for a guard with a level's health), and its
-  weapon back. A hit while it eats stops the meal. The slow rest tops up the rest. It eats again 30 seconds later at
-  the earliest, if it still misses that much. The bread is not taken from anywhere.
+- **Bread.** When its rest starts and it misses at least 6 health, a guard first eats a bread, as a witch drinks: it
+  raises the bread to its mouth for 1.6 seconds (vanilla's horn-to-mouth arm, bobbing every 4 ticks, the shield kept
+  in the other hand), with vanilla's eating sound and bread crumbs, then gets 6 health at once (more for a guard with
+  a level's health) and its weapon back. A hit while it eats stops the meal, and the arm drops at once. The slow rest
+  tops up the rest. It eats again 30 seconds later at the earliest, if it still misses that much. The bread is not
+  taken from anywhere.
 - **The weapon stays in hand.** Vanilla's villager brain can empty a villager's main hand while a player stands by
   (`ShowTradesToPlayer`, for every villager). Each tick a guard whose hand holds nothing or another item gets its
   weapon back, but while it eats.

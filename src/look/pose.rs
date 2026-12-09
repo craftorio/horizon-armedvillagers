@@ -2,6 +2,7 @@
 //! (`HumanoidModel.setupAnim`: head, walk, idle sway, an item in a hand, the attack swing) and our own weapon pose:
 //! the sword held low at rest, up and ready in a fight, and a swing that winds up overhead and strikes down (in the
 //! spirit of vanilla's vindicator, with angles of our own). Death, sleep and upside down come from the model frame.
+//! The eating pose goes over it (`eating`).
 
 use std::f32::consts::PI;
 
@@ -26,6 +27,9 @@ pub struct Frame {
     pub off_item: bool,
     /// Asleep in a bed: the arms lie at the sides, no item is raised, nothing sways.
     pub sleeping: bool,
+    /// How far the eating pose is in (0 to 1, `eating::weight`), and the ticks since the meal began.
+    pub eat: f32,
+    pub eat_ticks: f32,
 }
 
 /// The poses of the six top parts.
@@ -139,6 +143,7 @@ pub fn pose(f: &Frame) -> Poses {
     }
     bob(&mut p.right_arm, f.age, 1.0);
     bob(&mut p.left_arm, f.age, -1.0);
+    super::eating::apply(&mut p, f.eat, f.eat_ticks);
     p
 }
 
