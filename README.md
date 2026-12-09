@@ -23,6 +23,8 @@ sleep at night, to wake when a monster comes and to stand together when a villag
 - [Guards defend the village](#guards-defend-the-village)
 - [Sleep, and waking on danger](#sleep-and-waking-on-danger)
 - [The cleric heals, the smith repairs](#the-cleric-heals-the-smith-repairs)
+- [The guard spawn egg](#the-guard-spawn-egg)
+- [Drops](#drops)
 - [For server owners](#for-server-owners)
 - [Compatibility and performance](#compatibility-and-performance)
 - [Licence](#licence)
@@ -246,13 +248,37 @@ Each guard looks around on a regular round (every 4 seconds by default).
 
 - **A cleric** within 8 blocks heals a hurt guard by 4 health, with heart particles.
 - **A toolsmith, a weaponsmith or an armourer** within 8 blocks gives durability back to the guard's weapon, shield and
-  armour: 25 points for each piece.
+  armour: 25 points for each piece. No particles show.
 - **Rest.** A guard that took no damage for 10 seconds heals 1 health every 4 seconds, up to its full health:
   from 4 to 24 in about 80 seconds. Nothing else stops it: not a target, its own blows, sleep or the watch. A guard
   with a level (more health) heals as much more, so it is full as soon: one with 81.6 health went from 5 to 80 in
-  90 seconds. It does not eat; it rests.
+  90 seconds.
+- **Bread.** When its rest starts and it misses at least 6 health, a guard first eats a bread, as a witch drinks: the
+  bread in its main hand for 1.6 seconds, then 6 health at once (more for a guard with a level's health), and its
+  weapon back. A hit while it eats stops the meal. The slow rest tops up the rest. It eats again 30 seconds later at
+  the earliest, if it still misses that much. The bread is not taken from anywhere.
+- **The weapon stays in hand.** Vanilla's villager brain can empty a villager's main hand while a player stands by
+  (`ShowTradesToPlayer`, for every villager). Each tick a guard whose hand holds nothing or another item gets its
+  weapon back, but while it eats.
 - **Daily limits.** Each guard gets at most 12 cleric heals and 12 smith repairs for each game day. The counts of a
   day are kept in memory, so a restart gives a fresh day.
+
+## The guard spawn egg
+
+![The guard spawn egg](assets/armed_villagers/textures/item/guard_spawn_egg.png)
+
+A **Guard Spawn Egg** (`armed_villagers:guard_spawn_egg`; ru "Яйцо призыва стражника", uk "Яйце виклику стражника")
+is in the creative Spawn Eggs tab and comes with `/give`. It is not crafted. It works as vanilla's villager spawn
+egg: on a block, on water, from a dispenser. The villager is of the biome's type and carries the guard tag, so it gets
+the usual kit. It joins the nearest village; with no village near, the spot it first stands on is its home. On a
+spawner it does what vanilla's egg does: an operator's egg makes the spawner spawn guards, anyone else's only plain
+villagers. The art is our own (`tools/spawn-egg.py`): the guard's coat brown with iron-grey spots.
+
+## Drops
+
+A dead guard drops 1 or 2 bread with a chance of 0.5; a player's Looting adds 0 to its level more. Its weapon and
+armour drop as vanilla's mob equipment does: each piece with a chance of 8.5%, only when a player hurt it in the last
+5 seconds.
 
 ## For server owners
 
@@ -305,6 +331,8 @@ stay. The default file is [`examples/armed_villagers.toml`](examples/armed_villa
 | `[healing] smith_range`, `smith_repair` | `8.0`, `25` | A smith's reach in blocks and the durability it gives each piece. |
 | `[healing] smith_repairs_per_day` | `12` | The most repairs one guard gets from smiths in a game day. |
 | `[healing] rest_after_seconds`, `rest_heal`, `rest_interval_seconds` | `10`, `1.0`, `4` | A guard that took no damage for 10 s heals 1 every 4 s (more with a level's health). |
+| `[healing] eat_heal`, `eat_cooldown_seconds` | `6.0`, `30` | A guard missing this much when its rest starts eats a bread for it. `0` turns eating off. |
+| `[drops] bread_chance`, `bread_max` | `0.5`, `2` | A dead guard drops 1 to 2 bread with this chance; Looting adds more. |
 
 Each key is explained in the comments of the example file.
 

@@ -55,6 +55,12 @@ pub struct Settings {
     pub seen_range: f64,
     /// ...within this many degrees of its look.
     pub view_angle: f64,
+    /// The heal of a bread a guard eats (scaled as the rest is), and the ticks before it eats again.
+    pub eat_heal: f32,
+    pub eat_cooldown: i64,
+    /// The chance a dead guard drops bread, and the most loaves.
+    pub bread_chance: f64,
+    pub bread_max: u32,
     /// A guard this near a creeper steps back from it, in blocks.
     pub creeper_avoid: f64,
     /// How near a villager a mob of `near_species` is fought, in blocks.
@@ -184,6 +190,10 @@ impl Settings {
             near_species: texts(f, d, "enemies", "near_species")?,
             near_villager: number(f, d, "enemies", "near_villager", 0.0, 64.0)?,
             creeper_avoid: number(f, d, "enemies", "creeper_avoid", 0.0, 32.0)?,
+            eat_heal: number(f, d, "healing", "eat_heal", 0.0, 1024.0)? as f32,
+            eat_cooldown: i64::from(count(f, d, "healing", "eat_cooldown_seconds", 0, 3600)?) * 20,
+            bread_chance: number(f, d, "drops", "bread_chance", 0.0, 1.0)?,
+            bread_max: count(f, d, "drops", "bread_max", 0, 64)?,
             stuck: i64::from(count(f, d, "home", "stuck_seconds", 0, 3600)?) * 20,
             seen_range: number(f, d, "home", "seen_range", 0.0, 512.0)?,
             view_angle: number(f, d, "home", "view_angle", 0.0, 180.0)?,

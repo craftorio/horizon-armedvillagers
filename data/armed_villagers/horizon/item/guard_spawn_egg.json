@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:villager_spawn_egg",
+  "components": {
+    "minecraft:entity_data": {
+      "id": "minecraft:villager",
+      "Tags": ["armed_villagers:guard"]
+    }
+  }
+}

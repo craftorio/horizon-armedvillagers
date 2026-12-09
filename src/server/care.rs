@@ -34,6 +34,11 @@ fn with_ledger<T>(level: LevelRef, f: impl FnOnce(&mut Ledger) -> T) -> Option<T
     Some(f(books.get_or_insert_with(HashMap::new).entry(level).or_default()))
 }
 
+/// When guard `id` was last hurt.
+pub fn last_hurt(level: LevelRef, id: u32) -> Option<i64> {
+    with_ledger(level, |l| l.last_hurt(id)).flatten()
+}
+
 /// A guard was hurt at `now`: its rest starts over.
 pub fn hurt(level: LevelRef, id: u32, now: i64) {
     with_ledger(level, |l| l.hurt(id, now));
@@ -100,15 +105,12 @@ fn look(host: &mut dyn ServerHost, level: LevelRef, seen: &[Seen], guard: &Seen,
         puff(host, level, pos, ParticleOptions::simple(items.heart), 5);
     }
     if plan.smith_repair > 0 {
-        let mut fixed = false;
+        // no green puffs on a guard that is healed or repaired (the owner, 2026-12-09)
         for slot in GEAR {
             if let Some(mut stack) = living.equipment(host, slot).filter(|stack| stack.is_damaged()) {
                 stack.set_damage(care::repaired(stack.damage(), plan.smith_repair));
-                fixed |= living.set_equipment(host, slot, Some(stack)).is_ok();
+                let _ = living.set_equipment(host, slot, Some(stack));
             }
-        }
-        if fixed {
-            puff(host, level, pos, ParticleOptions::simple(items.spark), 4);
         }
     }
 }

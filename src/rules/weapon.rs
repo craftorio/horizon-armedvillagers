@@ -68,9 +68,24 @@ pub fn tag(weapon: Weapon) -> String {
     format!("{TAG}{}", weapon.name())
 }
 
+/// Whether a guard gets its weapon back: its main hand holds nothing or another item (`held` names it). Vanilla's
+/// villager brain empties the hand when a player stands by (`ShowTradesToPlayer`, for any villager, nitwits too).
+pub fn put_back(held: Option<&str>, weapon: Weapon) -> bool {
+    held != Some(weapon.item())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_empty_or_other_hand_gets_the_weapon_back() {
+        assert!(put_back(None, Weapon::Sword));
+        assert!(put_back(Some("minecraft:bread"), Weapon::Sword));
+        assert!(put_back(Some(Weapon::Axe.item()), Weapon::Sword));
+        assert!(!put_back(Some(Weapon::Sword.item()), Weapon::Sword));
+        assert!(!put_back(Some(Weapon::Axe.item()), Weapon::Axe));
+    }
 
     #[test]
     fn the_weapons_follow_their_shares_and_are_kept() {

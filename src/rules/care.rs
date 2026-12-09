@@ -94,6 +94,11 @@ impl Ledger {
         self.guards.entry(id).or_default().last_hurt = Some(now);
     }
 
+    /// When guard `id` was last hurt.
+    pub fn last_hurt(&self, id: u32) -> Option<i64> {
+        self.guards.get(&id).and_then(|r| r.last_hurt)
+    }
+
     /// Forget guards that are not in `alive`.
     pub fn retain(&mut self, alive: &[u32]) {
         self.guards.retain(|id, _| alive.contains(id));

@@ -60,6 +60,25 @@ pub fn arm_hand(host: &mut dyn ServerHost, living: LivingRef, s: &Seen, pieces: 
     }
 }
 
+/// Puts a guard's weapon back in its main hand when something took it: vanilla's villager brain empties the hand
+/// while a player stands by (`ShowTradesToPlayer`) and when it stops.
+pub fn keep_weapon(host: &mut dyn ServerHost, living: LivingRef, s: &Seen, pieces: &Pieces) {
+    let tags = s.entity.tags(&*host).unwrap_or_default();
+    let Some(weapon) = weapon::from_tags(tags.iter().map(String::as_str)) else {
+        return;
+    };
+    let held = living.equipment(host, EquipmentSlot::MainHand);
+    let id = held.as_ref().map(|h| h.item().id(&*host).to_string());
+    if weapon::put_back(id.as_deref(), weapon) {
+        let key = if weapon == Weapon::Axe {
+            pieces.axe
+        } else {
+            pieces.sword
+        };
+        let _ = living.set_equipment(host, EquipmentSlot::MainHand, ItemStack::new(key, 1));
+    }
+}
+
 const SLOTS: [EquipmentSlot; 4] = [
     EquipmentSlot::Head,
     EquipmentSlot::Chest,

@@ -175,3 +175,13 @@ smith_repairs_per_day = 12
 rest_after_seconds = 10
 rest_heal = 1.0
 rest_interval_seconds = 4
+# when its rest starts and it misses at least eat_heal health, a guard first eats a bread (1.6 s; infinite bread),
+# healing eat_heal at once (more for a guard with a level's health); damage while it eats stops it. Not again for
+# eat_cooldown_seconds. 0 turns eating off
+eat_heal = 6.0
+eat_cooldown_seconds = 30
+
+[drops]
+# a dead guard drops 1 to bread_max bread with this chance; a player's Looting adds 0 to its level more
+bread_chance = 0.5
+bread_max = 2

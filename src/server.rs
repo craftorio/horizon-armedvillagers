@@ -19,6 +19,9 @@ mod alert;
 mod beds;
 mod care;
 mod combat;
+mod drops;
+mod eat;
+pub(crate) mod egg;
 mod foes;
 mod home;
 mod kit;
@@ -34,7 +37,7 @@ struct Items {
     shield: ItemKey,
     armour: kit::Pieces,
     heart: ParticleKey,
-    spark: ParticleKey,
+    bread: mod_api::ItemKey,
 }
 
 /// A mob as the grouping rules see it.
@@ -108,12 +111,16 @@ fn arm(host: &mut dyn mod_api::ServerHost, items: &Items, cfg: &Settings, s: &Se
     let Some(living): Option<LivingRef> = host.living(s.entity) else {
         return;
     };
-    look::mark::update(host, s.entity);
     kit::wear(host, living, s, &items.armour, &cfg.armour);
     kit::arm_hand(host, living, s, &items.armour, &cfg.weapons);
     if rules::off_hand(id) == Some(rules::SHIELD) && living.equipment(host, EquipmentSlot::OffHand).is_none() {
         let _ = living.set_equipment(host, EquipmentSlot::OffHand, ItemStack::new(items.shield, 1));
     }
+    if !eat::eating(id) {
+        kit::keep_weapon(host, living, s, &items.armour);
+    }
+    // the look is marked after the kit, so the client never draws a hand the kit is about to fill
+    look::mark::update(host, s.entity);
 
     // A guard can see across its village. The modifier is permanent and unique by id, so re-arming never stacks
     // it. The speed, the health and the level's stats are `combat`'s.
@@ -245,6 +252,7 @@ pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef)
     sleep::run(host, level, &seen, &homes, &cfg);
     alert::run(host, level, &seen, &cfg);
     care::run(host, level, &seen, &cfg);
+    eat::run(host, level, &seen, items, &cfg);
     combat::run(host, level, &seen, &cfg);
     home::run(host, level, &seen, &homes, night, &cfg);
     beds::run(host, level, &seen, night.is_some());
@@ -255,6 +263,13 @@ pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef)
             .filter(|s| village.guards.iter().any(|g| g.id == s.villager.id))
         {
             remember_village(host, s.entity, village.key);
+        }
+    }
+
+    // a guard with no village near (one from a spawn egg) keeps the spot it first stood on as its home
+    for s in seen.iter().filter(|s| s.guard && s.alive && s.remembered.is_none()) {
+        if !villages.iter().any(|v| v.guards.iter().any(|g| g.id == s.villager.id)) {
+            remember_village(host, s.entity, rules::egg::homeless_key(s.villager.pos));
         }
     }
 
@@ -269,8 +284,13 @@ pub(crate) fn register(r: &mut dyn Registrar, ascension: bool) {
         shield: r.item_key(rules::SHIELD),
         armour: kit::Pieces::register(r),
         heart: r.particle_key("minecraft:heart"),
-        spark: r.particle_key("minecraft:happy_villager"),
+        bread: r.item_key("minecraft:bread"),
     });
+}
+
+/// `living_drops`: bread for a dead guard.
+pub(crate) fn guard_drops(host: &mut dyn mod_api::ServerHost, event: &mut mod_api::LivingDropsEvent<'_>) {
+    drops::run(host, event);
 }
 
 /// `living_incoming_damage`: a guard with a shield may block the hit; a guard's blow gets its bonus and its

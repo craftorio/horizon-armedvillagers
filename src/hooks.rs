@@ -1,10 +1,10 @@
 //! The mod's hooks: each one hands its event to the server half (`server`) or to the guard look (`look`).
 
 use mod_api::{
-    self, ClientHost, ClientTickPostEvent, Config, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, ConsoleLevel,
-    Flow, Hooks, HostSide, LevelRandomHost, LevelTickPostEvent, LivingDamagePostEvent, LivingIncomingDamageEvent,
-    LivingShieldBlockEvent, RegisterConfigsEvent, RegisterEntityLayersEvent, Registrar, RegistrationContext,
-    RenderLivingPreEvent, RenderWornEquipmentEvent,
+    self, BuildCreativeModeTabContentsEvent, ClientHost, ClientTickPostEvent, Config, ConfigKind, ConfigLoadingEvent,
+    ConfigReloadingEvent, ConsoleLevel, Flow, Hooks, HostSide, LevelRandomHost, LevelTickPostEvent,
+    LivingDamagePostEvent, LivingIncomingDamageEvent, LivingShieldBlockEvent, RegisterConfigsEvent,
+    RegisterEntityLayersEvent, Registrar, RegistrationContext, RenderLivingPreEvent, RenderWornEquipmentEvent,
 };
 
 use crate::config;
@@ -66,6 +66,15 @@ impl Hooks for GuardMod {
     }
 
     /// A guard's shield: the hit `living_incoming_damage` chose is blocked.
+    fn living_drops(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::LivingDropsEvent<'_>) -> Flow {
+        server::guard_drops(host, event);
+        Flow::Continue
+    }
+
+    fn use_item_on_block(&self, host: HostSide<'_>, event: &mut mod_api::UseItemOnBlockEvent<'_>) -> Flow {
+        server::egg::use_on_block(host, event)
+    }
+
     fn living_shield_block(&self, _level: &mut dyn LevelRandomHost, event: &mut LivingShieldBlockEvent<'_>) {
         server::guard_shield(event);
     }
@@ -95,6 +104,21 @@ impl Hooks for GuardMod {
 
     fn register_entity_layers(&self, _cx: &RegistrationContext, event: &mut RegisterEntityLayersEvent<'_>) {
         look::register_layers(event);
+    }
+
+    /// The guard spawn egg in the Spawn Eggs tab.
+    fn build_creative_mode_tab_contents(
+        &self,
+        host: &mut dyn ClientHost,
+        event: &mut BuildCreativeModeTabContentsEvent<'_>,
+    ) {
+        if event.tab == crate::rules::egg::TAB
+            && let Some(key) = mod_api::Identifier::parse(crate::rules::egg::ITEM)
+                .ok()
+                .and_then(|id| host.item_key(&id))
+        {
+            event.items.push(mod_api::ItemStack::of(key));
+        }
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
