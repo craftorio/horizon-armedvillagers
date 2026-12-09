@@ -277,7 +277,7 @@ pub fn stance(kind: &str, hunt: &[String], near: &[String], never: &[String]) ->
 
 /// Whether a mob of `stance` counts as a foe now, and if so whether it counts only by whom it attacks (`Some(true)`,
 /// as a neutral one) or by where it is too (`Some(false)`). `by_villager` is true when it stands within
-/// `[enemies] near_villager` of a villager.
+/// `[enemies] near_villager` of a villager or a guard.
 pub fn counts(stance: Stance, aim: Aim, by_villager: bool) -> Option<bool> {
     match stance {
         Stance::Hunt => Some(false),

@@ -132,7 +132,7 @@ hunt_species = [
   "minecraft:zoglin",
 ]
 # the hostile species that do not hunt villagers: a guard fights one when it comes within `near_villager` blocks of
-# a villager, or while it attacks a villager, a guard or a player near the village
+# a villager or a guard, or while it attacks a villager, a guard or a player near the village
 near_species = [
   "minecraft:skeleton",
   "minecraft:stray",

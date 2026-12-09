@@ -80,7 +80,7 @@ pub fn scan(host: &dyn ServerHost, level: LevelRef, seen: &[Seen], cfg: &Setting
         let by_villager = st == Stance::Near
             && seen
                 .iter()
-                .any(|s| !s.guard && s.alive && distance(s.villager.pos, pos) <= cfg.near_villager);
+                .any(|s| s.alive && distance(s.villager.pos, pos) <= cfg.near_villager);
         let Some(neutral) = counts(st, aim, by_villager) else {
             continue;
         };

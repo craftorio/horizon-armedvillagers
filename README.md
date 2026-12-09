@@ -329,7 +329,7 @@ stay. The default file is [`examples/armed_villagers.toml`](examples/armed_villa
 | `[armour] head`, `chest`, `legs`, `feet` | `0.42`, `0.56`, `0.75`, `1.0` | For an armoured guard, the chance of each piece (vanilla's zombie on Normal); at least one is given. |
 | `[armour] leather`, `chainmail`, `iron` | `0.6`, `0.25`, `0.15` | The shares of the materials of each piece; leather is dyed in the coat's colour. |
 | `[enemies] hunt_species` | zombies, raiders, zoglins | The villager hunters: fought first. |
-| `[enemies] near_species`, `near_villager` | skeletons, witches, spiders and more; `5.0` | Fought within this many blocks of a villager, or while they attack. |
+| `[enemies] near_species`, `near_villager` | skeletons, witches, spiders and more; `5.0` | Fought within this many blocks of a villager or a guard, or while they attack. |
 | `[enemies] never_species` | creeper, iron and snow golems | Never fought. Any other mob is fought only while it attacks someone of the village. |
 | `[enemies] creeper_avoid` | `6.0` | A guard this near a creeper steps back from it. `0` turns it off. |
 | `[healing] interval_seconds` | `4` | Seconds between two care rounds of a guard. |
