@@ -1,7 +1,7 @@
 # A tag v<version> builds the mod to WebAssembly and publishes its .hmod on a GitHub release of that tag. Run by
 # hand (workflow_dispatch), it checks and builds the same way, publishes nothing and keeps the .hmod as the run's
 # artifact. The releases are for the community: they are built against plain upstream Horizon
-# (gitlab.com/horizon-rust/horizon) at HORIZON_UPSTREAM_COMMIT, not against our fork (HORIZON_COMMIT, which our own
+# (github.com/horizon-rust/horizon) at HORIZON_UPSTREAM_COMMIT, not against our fork (HORIZON_COMMIT, which our own
 # server builds from). The build: scripts/ci-sources.sh fetches upstream Horizon (and each crate the mod builds in)
 # beside this checkout; `make wasm` runs scripts/wasm-build.sh, a copy of craftorio-launcher's
 # scripts/horizon-wasm-mod.sh. A mod that needs what upstream does not have yet keeps the reason in
@@ -138,7 +138,7 @@ jobs:
             echo "A run by hand of $(git rev-parse --short HEAD): no release." >"$notes"
           fi
           sha=$(git -C ../horizon rev-parse HEAD)
-          printf '\nBuilt for Horizon [%s](https://gitlab.com/horizon-rust/horizon/-/commit/%s) (upstream main, %s);' \
+          printf '\nBuilt for Horizon [%s](https://github.com/horizon-rust/horizon/commit/%s) (upstream main, %s);' \
             "${sha:0:11}" "$sha" "$(git -C ../horizon log -1 --format=%cs)" >>"$notes"
           printf ' a newer Horizon may need a new build.\n' >>"$notes"
           cat "$notes" >>"$GITHUB_STEP_SUMMARY"

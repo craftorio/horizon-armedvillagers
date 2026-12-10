@@ -53,7 +53,7 @@ sleep at night, to wake when a monster comes and to stand together when a villag
 
 Armed Villagers is a WebAssembly mod (`armed_villagers.hmod`). It is needed on the server and on every client.
 
-**It needs two engine changes that upstream Horizon does not have yet.** Both are prepared as upstream merge requests:
+**It needs two engine changes that upstream Horizon does not have yet.** Both are open upstream pull requests:
 
 - **Kept models** (`keep_model`, `kept_model`, `free_model`): the guard's model is handed to the game once and drawn
   by handle, which is what makes twenty guards cost little. Branch `perf/mods-kept-models` of
@@ -62,12 +62,12 @@ Armed Villagers is a WebAssembly mod (`armed_villagers.hmod`). It is needed on t
   in its bed and falls over when it dies with no maths of its own. Branch `feature/mods-model-frame` of the same
   repository.
 
-**On upstream Horizon the mod is refused when it loads until both merge requests are in.** Until then it runs on
+**On upstream Horizon the mod is refused when it loads until both pull requests are in.** Until then it runs on
 Craftorio's own Horizon build, which has both. For the same reason there is no community build on GitHub yet: the
 releases of our mods are built against plain upstream Horizon, and the release workflow of this mod stops at once
-with the reason in `HORIZON_UPSTREAM_BLOCKED` (upstream merge requests
-[!21471](https://gitlab.com/horizon-rust/horizon/-/merge_requests/21471) and
-[!21472](https://gitlab.com/horizon-rust/horizon/-/merge_requests/21472)). A watch builds the mod against the newest
+with the reason in `HORIZON_UPSTREAM_BLOCKED` (upstream pull requests
+[#21456](https://github.com/horizon-rust/horizon/pull/21456) and
+[#21457](https://github.com/horizon-rust/horizon/pull/21457), moved from GitLab !21471 and !21472). A watch builds the mod against the newest
 upstream main every 3 days (`.github/workflows/upstream-watch.yml`): it passes while the only errors are the calls
 that the `calls:` line of `HORIZON_UPSTREAM_BLOCKED` names, says so when upstream has them all, and fails when
 something new breaks.
@@ -353,7 +353,7 @@ Each key is explained in the comments of the example file.
 ## Compatibility and performance
 
 - **Game:** Horizon for Minecraft Java Edition 26.3 with the kept-models calls and `draw.model_frame()`: today
-  Craftorio's Horizon build; upstream Horizon once both merge requests are in (see [Installation](#installation)). The mod is needed on the server and on the client.
+  Craftorio's Horizon build; upstream Horizon once both pull requests are in (see [Installation](#installation)). The mod is needed on the server and on the client.
 - **Needs:** nothing else. It works on its own; it uses no other mod. With Craftorio Ascension loaded, guards get
   levels as its monsters do (`[levels] mode`).
 - **Other mods:** a guard is a vanilla villager of the world, marked with a tag, so other mods see a villager.

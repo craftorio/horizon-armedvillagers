@@ -1,2 +1,2 @@
-Armed Villagers needs Horizon MRs !21471 and !21472 (kept models, model_frame), which upstream Horizon has not merged yet; no community build yet. Our own server builds it from our fork (HORIZON_COMMIT).
+Armed Villagers needs Horizon PRs #21456 and #21457 (kept models, model_frame; GitLab !21471 and !21472), which upstream Horizon has not merged yet; no community build yet. Our own server builds it from our fork (HORIZON_COMMIT).
 calls: KeptModel PartOverride keep_model kept_model free_model model_frame part_index

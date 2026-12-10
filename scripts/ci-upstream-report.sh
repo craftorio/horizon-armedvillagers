@@ -17,7 +17,7 @@ blocked=HORIZON_UPSTREAM_BLOCKED
 
 if [[ -d ../horizon/.git ]]; then
   sha=$(git -C ../horizon rev-parse HEAD)
-  upstream="upstream main [${sha:0:11}](https://gitlab.com/horizon-rust/horizon/-/commit/$sha) ($(git -C ../horizon log -1 --format=%cs))"
+  upstream="upstream main [${sha:0:11}](https://github.com/horizon-rust/horizon/commit/$sha) ($(git -C ../horizon log -1 --format=%cs))"
 else
   upstream="upstream main (not fetched)"
 fi

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fetches what the WebAssembly build needs beside this checkout, each at its pinned commit (the release workflow
 # runs it; it works the same beside a fresh clone on any machine):
-#   ../horizon         upstream Horizon (gitlab.com/horizon-rust/horizon, public) at HORIZON_UPSTREAM_COMMIT
+#   ../horizon         upstream Horizon (github.com/horizon-rust/horizon, public) at HORIZON_UPSTREAM_COMMIT
 #   ../horizon-<name>  each crate that Cargo.toml names by path, from github.com/craftorio/horizon-<name>, at the
 #                      commit in HORIZON_<NAME>_COMMIT (horizon-ui: HORIZON_UI_COMMIT)
 # The GitHub releases are for the community, so they are built against plain upstream Horizon. A package built
@@ -15,7 +15,7 @@ set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 parent=$(dirname "$repo")
-horizon_url=https://gitlab.com/horizon-rust/horizon.git
+horizon_url=https://github.com/horizon-rust/horizon.git
 
 # reads a pin file of <checkout>
 pin() {
